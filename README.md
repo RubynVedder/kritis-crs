@@ -6,6 +6,10 @@
 
 ![KRITIS-CRS – Blackout-Szenario mit Notbetriebs-Analyse](docs/screenshot.png)
 
+🌐 **Direkt im Browser ausprobieren (ohne Installation):** https://rubynvedder.github.io/kritis-crs/
+
+⬇️ **Download (fertige Version als ZIP):** https://github.com/RubynVedder/kritis-crs/releases/latest – entpacken und den Ordner auf einen beliebigen Webserver legen, z. B. `npx serve kritis-crs`
+
 🎬 **Demo-Video (4 min):** https://youtu.be/FTMqEMX0QwE
 
 ## Welches Problem es löst

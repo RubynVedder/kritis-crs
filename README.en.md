@@ -6,6 +6,10 @@
 
 ![KRITIS-CRS – blackout scenario with emergency-operation analysis](docs/screenshot.png)
 
+🌐 **Try it in your browser (no installation):** https://rubynvedder.github.io/kritis-crs/
+
+⬇️ **Download (ready-built ZIP):** https://github.com/RubynVedder/kritis-crs/releases/latest – unzip and put the folder on any web server, e.g. `npx serve kritis-crs`
+
 🎬 **Demo video (4 min, German):** https://youtu.be/FTMqEMX0QwE
 
 ## The problem it addresses
