@@ -7,12 +7,12 @@ import { KritisNodeCard, type CardNode } from './KritisNodeCard';
 import { STATUS_COLOR } from '../lib/format';
 
 const nodeTypes = { kritis: KritisNodeCard };
-const W = 210;
-const H = 72;
+const W = 240;
+const H = 92;
 
 function layout(sc: Scenario): Record<string, { x: number; y: number }> {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'LR', nodesep: 28, ranksep: 110, marginx: 20, marginy: 20 });
+  g.setGraph({ rankdir: 'LR', nodesep: 26, ranksep: 120, marginx: 20, marginy: 20 });
   g.setDefaultEdgeLabel(() => ({}));
   for (const n of sc.nodes) g.setNode(n.id, { width: W, height: H });
   for (const e of sc.edges) if (g.hasNode(e.source) && g.hasNode(e.target)) g.setEdge(e.source, e.target);
@@ -67,19 +67,19 @@ export function GraphView({ scenario, states, solver, highlightCore, showPower, 
         .map((e) => {
           const ok = isFunctional(states[e.source]?.status);
           const inCore = highlight && core.has(e.source) && core.has(e.target);
-          const color = !ok ? STATUS_COLOR.offline : e.kind === 'power' ? '#a16207' : '#64748b';
+          const color = !ok ? STATUS_COLOR.offline : e.kind === 'power' ? '#b45309' : '#64748b';
           const dim = highlight && !inCore;
           return {
             id: e.id,
             source: e.source,
             target: e.target,
             label: e.kind === 'power' && e.quorumGroup ? undefined : e.label,
-            animated: ok && e.dependencyType === 'hard' && !dim,
+            animated: ok && e.dependencyType === 'hard' && !dim && e.kind !== 'power',
             style: {
               stroke: inCore ? '#22d3ee' : color,
               strokeWidth: inCore ? 2.5 : e.dependencyType === 'hard' ? 1.6 : 1.2,
               strokeDasharray: e.dependencyType === 'soft' ? '5 4' : undefined,
-              opacity: dim ? 0.12 : e.kind === 'power' ? 0.55 : 0.9,
+              opacity: dim ? 0.08 : e.kind === 'power' ? (ok ? 0.35 : 0.7) : 0.9,
             },
             labelStyle: { fill: '#cbd5e1', fontSize: 10 },
             labelBgStyle: { fill: '#0f172a', fillOpacity: 0.85 },
@@ -103,10 +103,11 @@ export function GraphView({ scenario, states, solver, highlightCore, showPower, 
       onNodeDoubleClick={(_, n) => onCycleStatus(n.id)}
       onPaneClick={() => onSelect(null)}
       fitView
+      fitViewOptions={{ padding: 0.06 }}
       minZoom={0.2}
       proOptions={{ hideAttribution: true }}
     >
-      <Background color="#1e293b" gap={22} />
+      <Background color="#1e3a5f" gap={26} size={1.2} />
       <Controls position="bottom-left" />
       <MiniMap pannable zoomable nodeColor={(n) => STATUS_COLOR[(n.data as CardNode['data']).state?.status ?? 'online']} maskColor="rgba(2,6,23,.7)" style={{ background: '#0f172a' }} />
     </ReactFlow>

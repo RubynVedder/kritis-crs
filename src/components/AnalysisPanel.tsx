@@ -25,13 +25,13 @@ export function AnalysisPanel(p: Props) {
     { id: 'editor', label: 'Knoten-Editor', icon: Pencil },
   ];
   return (
-    <div className="flex h-full flex-col border-l border-slate-800 bg-slate-950">
-      <div className="flex border-b border-slate-800">
+    <div className="flex h-full flex-col border-l border-cyan-900/30 bg-gradient-to-b from-slate-900 to-slate-950">
+      <div className="flex gap-1 border-b border-slate-800 bg-slate-950/60 p-1.5">
         {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-1.5 px-2 py-2.5 text-xs font-semibold ${tab === t.id ? 'border-b-2 border-cyan-400 text-cyan-300' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition ${tab === t.id ? 'bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500/40' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'}`}
           >
             <t.icon size={14} /> {t.label}
           </button>
@@ -60,7 +60,8 @@ function Chronik({ scenario, sim, minute, onJump, onSelect }: Props) {
           <li
             key={i}
             onClick={() => { onJump(e.minute); onSelect(e.nodeId); }}
-            className={`cursor-pointer rounded border border-slate-800 px-2 py-1.5 hover:border-slate-600 ${future ? 'opacity-40' : ''}`}
+            className={`cursor-pointer rounded-lg border-l-4 border border-slate-800 bg-slate-900/60 px-2.5 py-1.5 transition hover:bg-slate-800/60 ${future ? 'opacity-35' : ''}`}
+            style={{ borderLeftColor: STATUS_COLOR[e.toStatus] }}
           >
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs text-slate-400">t+{fmtMin(e.minute)}</span>
@@ -87,10 +88,10 @@ function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props)
   const lost = solver.survivalBefore;
   return (
     <div className="space-y-4">
-      <div className={`rounded-lg border p-3 ${lost === null ? 'border-green-700 bg-green-950/40' : 'border-red-700 bg-red-950/40'}`}>
+      <div className={`rounded-xl border bg-gradient-to-br p-4 shadow-lg ${lost === null ? 'border-emerald-500/50 from-emerald-950/70 to-slate-900' : 'border-red-500/50 from-red-950/70 to-slate-900'}`}>
         <div className="text-xs uppercase tracking-wide text-slate-400">Kernleistung „{nameOf(scenario, sim.coreNodeId)}“ – Verlust</div>
         <div className="mt-1 flex items-baseline gap-3">
-          <span className={`text-2xl font-bold ${lost === null ? 'text-green-400' : 'text-red-400'}`}>{fmtSurvival(lost, H)}</span>
+          <span className={`text-3xl font-bold ${lost === null ? 'text-green-400' : 'text-red-400'}`}>{fmtSurvival(lost, H)}</span>
           {improves && (
             <span className="text-sm text-cyan-300">
               → mit Empfehlung: <b>{fmtSurvival(solver.survivalAfter, H)}</b>
@@ -101,7 +102,7 @@ function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props)
       </div>
 
       {solver.emergency.filter((e) => e.before.start !== null || e.after.start !== null).map((e) => (
-        <div key={e.nodeId} className="rounded-lg border border-amber-800 bg-amber-950/30 p-3 text-xs">
+        <div key={e.nodeId} className="rounded-xl border border-amber-500/40 bg-gradient-to-br from-amber-950/50 to-slate-900 p-3 text-xs">
           <div className="mb-1 flex items-center gap-1 font-semibold text-amber-300"><Zap size={13} /> Notstrom-Reichweite {nameOf(scenario, e.nodeId)}</div>
           <div>Aktuell: {rangeText(e.before, H)}</div>
           {improves && <div className="text-cyan-300">Mit Empfehlung: {rangeText(e.after, H)}</div>}
@@ -112,7 +113,7 @@ function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props)
         {solver.spofNodeIds.length === 0 ? <div className="text-xs text-slate-500">Keine – jeder Kern-Knoten hat Ersatz.</div> : (
           <ul className="space-y-1">
             {solver.spofNodeIds.map((id) => (
-              <li key={id} onClick={() => onSelect(id)} className="cursor-pointer rounded bg-red-950/50 px-2 py-1 text-red-200 hover:bg-red-900/50">
+              <li key={id} onClick={() => onSelect(id)} className="cursor-pointer rounded-lg border border-red-500/30 bg-red-950/40 px-2.5 py-1.5 text-red-200 transition hover:bg-red-900/50">
                 ⚠ {nameOf(scenario, id)}
               </li>
             ))}
@@ -124,7 +125,7 @@ function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props)
         {solver.shed.length === 0 ? <div className="text-xs text-slate-500">Kein Lastabwurf nötig oder wirksam.</div> : (
           <ul className="space-y-1">
             {solver.shed.map((s) => (
-              <li key={s.nodeId} className="flex justify-between rounded bg-slate-900 px-2 py-1">
+              <li key={s.nodeId} className="flex justify-between rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5">
                 <span>Abschalten: {nameOf(scenario, s.nodeId)}</span>
                 <span className="text-slate-400">−{s.savedKw} kW</span>
               </li>
@@ -137,7 +138,7 @@ function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props)
         {solver.manualSteps.length === 0 ? <div className="text-xs text-slate-500">Kein Handbetrieb erforderlich.</div> : (
           <ol className="space-y-1">
             {solver.manualSteps.map((s) => (
-              <li key={s.nodeId} className="rounded bg-slate-900 px-2 py-1">
+              <li key={s.nodeId} className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-2.5 py-1.5">
                 <b>{s.order}. {nameOf(scenario, s.nodeId)}</b>
                 <div className="text-xs text-slate-400">{s.note}</div>
               </li>
@@ -149,7 +150,7 @@ function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props)
       <Section icon={ListTree} title="Minimaler Notbetriebs-Kern" color="text-cyan-300">
         <div className="flex flex-wrap gap-1">
           {solver.coreNodeIds.map((id) => (
-            <span key={id} onClick={() => onSelect(id)} className="cursor-pointer rounded border border-cyan-700 px-1.5 py-0.5 text-xs text-cyan-200">{nameOf(scenario, id)}</span>
+            <span key={id} onClick={() => onSelect(id)} className="cursor-pointer rounded-md border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-200 transition hover:bg-cyan-500/20">{nameOf(scenario, id)}</span>
           ))}
           {solver.coreNodeIds.length === 0 && <span className="text-xs text-red-400">Kein tragfähiger Pfad.</span>}
         </div>
@@ -158,7 +159,7 @@ function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props)
       <button
         disabled={!improves}
         onClick={onApplyRecommendation}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2.5 font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 px-3 py-3 font-semibold text-slate-950 shadow-[0_0_18px_rgba(34,211,238,.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:shadow-none disabled:brightness-100"
       >
         <CheckCircle2 size={16} /> Notbetriebs-Empfehlung anwenden
       </button>
