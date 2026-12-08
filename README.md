@@ -6,6 +6,8 @@
 
 ![KRITIS-CRS – Blackout-Szenario mit Notbetriebs-Analyse](docs/screenshot.png)
 
+🎬 **Demo-Video (4 min):** https://youtu.be/FTMqEMX0QwE
+
 ## Welches Problem es löst
 
 Kritische Infrastruktur fällt selten auf einen Schlag aus, sondern in Ketten. Puffer, USV und Notstrom verdecken Abhängigkeiten oft stundenlang: Ein Ausfall „nur der IT“ wird erst sichtbar, wenn der Hochbehälter leer ist. KRITIS-CRS macht diese Ketten nachvollziehbar und rechnet Notfallmaßnahmen in Minuten Zeitgewinn um.

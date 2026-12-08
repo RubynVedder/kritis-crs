@@ -6,6 +6,8 @@
 
 ![KRITIS-CRS – blackout scenario with emergency-operation analysis](docs/screenshot.png)
 
+🎬 **Demo video (4 min, German):** https://youtu.be/FTMqEMX0QwE
+
 ## The problem it addresses
 
 Critical infrastructure rarely fails all at once – it fails in chains. Buffers, UPS and backup generators often hide dependencies for hours: an "IT-only" outage becomes visible only when the water reservoir runs dry. KRITIS-CRS makes these chains traceable and turns emergency measures into minutes of time gained.
