@@ -54,11 +54,9 @@ src/components/                   Graph, Knotenkarten, Analyse-Bereich
 
 KRITIS-CRS ist ein **Simulations- und Anschauungswerkzeug mit Beispielwerten**. Es ersetzt **keine Leitwarte**, keine Betriebsführung und **keine offizielle Sicherheits-, Risiko- oder Notfallprüfung** (z. B. nach KRITIS-Vorgaben oder NIS2). Ergebnisse hängen vollständig von den eingegebenen Annahmen ab und sind vor einer Verwendung fachlich zu prüfen. Das mitgelieferte Wasserwerk ist fiktiv und enthält keine Daten realer Anlagen.
 
-## Lizenz & Unterstützung
+## Lizenz
 
 Frei nutzbar als Open Source unter der [MIT-Lizenz](LICENSE).
-
-Wenn dir das Projekt hilft, freue ich mich über eine freiwillige Unterstützung. Ein Spenden-Link folgt hier.
 
 ---
 

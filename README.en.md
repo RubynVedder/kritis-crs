@@ -54,11 +54,9 @@ src/components/                   graph, node cards, analysis panel
 
 KRITIS-CRS is a **simulation and illustration tool with sample values**. It does **not replace a control room**, operational management or **any official safety, risk or emergency assessment** (e.g. under KRITIS regulations or NIS2). Results depend entirely on the assumptions entered and must be reviewed by qualified people before use. The bundled waterworks is fictitious and contains no data from real facilities.
 
-## License & support
+## License
 
 Free to use as open source under the [MIT License](LICENSE).
-
-If the project helps you, voluntary support is appreciated. A donation link will be added here.
 
 ---
 
