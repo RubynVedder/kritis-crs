@@ -44,6 +44,8 @@ export default function App() {
   const states = sim.states[idx];
   const solver = useMemo(() => solve(scenario, sim, sim.minutes[idx]), [scenario, sim, idx]);
   const H = scenario.horizonMinutes;
+  // für Vorführungen/Tests lesbar
+  (window as unknown as Record<string, unknown>).__kritisSim = sim;
 
   useEffect(() => {
     if (!playing) return;

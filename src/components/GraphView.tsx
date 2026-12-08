@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Background, Controls, MarkerType, MiniMap, ReactFlow, type Edge } from '@xyflow/react';
+import { Background, Controls, MarkerType, MiniMap, ReactFlow, useReactFlow, type Edge } from '@xyflow/react';
 import dagre from '@dagrejs/dagre';
 import type { NodeState, Scenario, SolverResult } from '../types/kritis';
 import { isFunctional } from '../engine/cascadeEngine';
@@ -107,6 +107,7 @@ export function GraphView({ scenario, states, solver, highlightCore, showPower, 
       minZoom={0.2}
       proOptions={{ hideAttribution: true }}
     >
+      <CameraBridge />
       <Background color="#1e3a5f" gap={26} size={1.2} />
       <Controls position="bottom-left" />
       <MiniMap pannable zoomable nodeColor={(n) => STATUS_COLOR[(n.data as CardNode['data']).state?.status ?? 'online']} maskColor="rgba(2,6,23,.7)" style={{ background: '#0f172a' }} />
@@ -118,4 +119,19 @@ function keepExisting(old: Record<string, { x: number; y: number }>, sc: Scenari
   const out: Record<string, { x: number; y: number }> = {};
   for (const n of sc.nodes) if (old[n.id]) out[n.id] = old[n.id];
   return out;
+}
+
+/** Kamera-Steuerung für Vorführungen: window.__kritisCam.focus(['id'], 900) / .overview() */
+function CameraBridge() {
+  const rf = useReactFlow();
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__kritisCam = {
+      focus: (ids: string[], duration = 900, maxZoom = 1.6) =>
+        rf.fitView({ nodes: ids.map((id) => ({ id })), duration, padding: 0.35, maxZoom }),
+      overview: (duration = 900) => rf.fitView({ duration, padding: 0.06 }),
+    };
+    return () => { delete w.__kritisCam; };
+  }, [rf]);
+  return null;
 }
