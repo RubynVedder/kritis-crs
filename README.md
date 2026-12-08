@@ -1,34 +1,65 @@
-# KRITIS-CRS – Cascade & Resilience Simulator
+# KRITIS-CRS by Rubyn AI
 
-Offline-Web-App (React + TypeScript + Vite + Tailwind + React Flow), die KRITIS-Abhängigkeiten über Zeit simuliert, Kaskadenausfälle berechnet und den minimalen Notbetriebs-Kern samt Lastabwurf, Single Points of Failure (SPOF) und Handbetriebs-Schritten ermittelt. Keine Cloud, kein Backend.
+🇬🇧 [English version](README.en.md)
+
+**Cascade & Resilience Simulator**: ein lokaler Kaskaden- und Notbetriebs-Simulator für kritische Infrastrukturen. Er zeigt, wie Ausfälle bei Strom, IT/OT oder Technik sich über Abhängigkeiten fortpflanzen, wann die Kernleistung verloren geht und welche Maßnahmen sie retten. Läuft vollständig offline im Browser, ohne Cloud, Backend oder Datenbank.
+
+![KRITIS-CRS – Blackout-Szenario mit Notbetriebs-Analyse](docs/screenshot.png)
+
+## Welches Problem es löst
+
+Kritische Infrastruktur fällt selten auf einen Schlag aus, sondern in Ketten. Puffer, USV und Notstrom verdecken Abhängigkeiten oft stundenlang: Ein Ausfall „nur der IT“ wird erst sichtbar, wenn der Hochbehälter leer ist. KRITIS-CRS macht diese Ketten nachvollziehbar und rechnet Notfallmaßnahmen in Minuten Zeitgewinn um.
+
+## Funktionen
+
+| Bereich | Inhalt |
+|---|---|
+| **Abhängigkeits-Graph** | Knoten nach Bereich (Energie, IT/OT, Prozess, Extern, Kernleistung), harte und weiche Abhängigkeiten, Redundanzgruppen (z. B. „1 von 2 Pumpen“). Ebenen Strom / Steuerung / Prozess einzeln ein- und ausblendbar. |
+| **Zeitdiskrete Simulation** | t+0 bis 8 h (wahlweise 24 h / 72 h) in 5-Minuten-Schritten. Puffer, Toleranzzeiten, USV, Diesel mit lastabhängigem Verbrauch und Überlast-Abschaltung. Zyklen (z. B. DNS ↔ VPN) werden deterministisch aufgelöst. |
+| **Kaskaden-Chronik** | Jeder Zustandswechsel mit Zeitpunkt, direkter Ursache und Grundursache. |
+| **Notbetriebs-Kern & SPOF** | Minimaler überlebensfähiger Kern, Single Points of Failure, empfohlener Lastabwurf und Handbetriebs-Schritte – mit Vorher/Nachher-Überlebenszeit. Ein Klick wendet die Empfehlung in der Simulation an. |
+| **Reset / Rollback** | „Zurücksetzen“ stellt den Ausgangszustand vollständig wieder her (Störungen, Ereignisse, Lastabwurf, Zeit, Ansicht). |
+| **Export / Import** | Szenarien als JSON speichern und laden, automatische Sicherung im Browser (`localStorage`). |
+| **Editor** | Knoten, Kanten, Parameter und Zeitachsen-Ereignisse (Ausfall, Wiederkehr, Nachtanken …) live bearbeiten. |
+
+Mitgeliefert ist ein Beispielmodell eines kommunalen Wasserwerks (16 Knoten) mit drei Szenarien: schleichender IT-Ausfall, Blackout mit Notstrom-Überlast, Kombistörung Cyber + Strom.
+
+## Installation & Start
+
+Voraussetzung: [Node.js](https://nodejs.org) 20 oder neuer.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm test         # Engine-Tests (Vitest)
-npm run build    # statischer Build in dist/
+npm run dev      # startet unter http://localhost:5173
+```
+
+Weitere Befehle:
+
+```bash
+npm test         # Tests der Simulations-Engine (Vitest)
+npm run build    # statischer Build in dist/ – läuft ohne Server-Logik
 ```
 
 ## Aufbau
-- `src/types/kritis.ts` – Datenmodell
-- `src/data/waterworksScenario.ts` – Wasserwerk (16 Knoten) + 3 Presets
-- `src/engine/cascadeEngine.ts` – zeitdiskrete Simulation (5-min-Schritte, 8/24/72 h)
-- `src/engine/emergencyCoreSolver.ts` – Notbetriebs-Kern, Lastabwurf, SPOF, Handbetrieb
-- `src/components/` – Graph, Knotenkarten, Analyse-Panel (Chronik / Kern / Editor)
 
-## Modellannahmen (Abweichungen von der Ursprungs-Spezifikation)
-- **Zwei Zustandsebenen:** Basisstatus (vom Nutzer) und berechneter Status inkl. `buffering` und `shed` (abgeworfen).
-- **Toleranz pro Abhängigkeit:** `toleranceMinutes` an der Kante überschreibt den Knoten-Puffer (z. B. SCADA fällt bei USV-Verlust sofort, bei DNS-Ausfall erst nach 120 min Ticket-Cache).
-- **Quorum am Zielknoten** (`quorums`) hat Vorrang vor `quorumRequired` an der Kante.
-- **Notstrom-Schiene explizit:** Nur Verbraucher mit Kante vom Diesel belasten ihn, gezählt wird `emergencyPowerDrawKw`.
-- **Diesel-Verbrauch mit Leerlaufanteil 30 %:** Laufzeit = Volllast-Laufzeit / (0,3 + 0,7 · Last/Kapazität). Die lineare Formel der Spezifikation wäre physikalisch zu optimistisch.
-- **Überlast ist verriegelt:** Ein überlastetes Aggregat bleibt aus (kein Hin-und-Her-Kippen) – bis zu einem Bedieneingriff (Lastabwurf/Handbetrieb) oder Nachtanken.
-- **Zyklen** (DNS ↔ VPN) werden per Fixpunkt-Iteration (max. 20) ab dem Vorschritt-Zustand aufgelöst. Ein komplett ausgefallener Ring startet nicht von selbst neu (Schwarzstart-Problem).
-- **Zeitachsen-Ereignisse:** Ausfall, Wiederherstellung, Lastabwurf, Handbetrieb, Nachtanken zu beliebiger Minute.
-- **Handbetrieb:** Ein Knoten im Handbetrieb ignoriert IT/OT- und externe Abhängigkeiten, Strom und Prozess bleiben Pflicht.
-- **Solver:** Kern-Varianten (Quorum-Kombinationen) werden per Vorwärts-Simulation bewertet. Lastabwurf wird gierig auf das Nötige reduziert, empfohlen wird nur bei ≥ 15 min Gewinn.
-- Puffer füllen sich bei Rückkehr der Versorgung sofort wieder auf (Vereinfachung).
+```
+src/types/kritis.ts               Datenmodell
+src/data/waterworksScenario.ts    Beispiel-Wasserwerk + Szenarien
+src/engine/cascadeEngine.ts       Simulation (unabhängig von der Oberfläche testbar)
+src/engine/emergencyCoreSolver.ts Notbetriebs-Kern, Lastabwurf, SPOF, Handbetrieb
+src/components/                   Graph, Knotenkarten, Analyse-Bereich
+```
 
-Trainings- und Analysewerkzeug mit Beispielwerten – keine zertifizierte Risikoanalyse.
+## Hinweis / Disclaimer
+
+KRITIS-CRS ist ein **Simulations- und Anschauungswerkzeug mit Beispielwerten**. Es ersetzt **keine Leitwarte**, keine Betriebsführung und **keine offizielle Sicherheits-, Risiko- oder Notfallprüfung** (z. B. nach KRITIS-Vorgaben oder NIS2). Ergebnisse hängen vollständig von den eingegebenen Annahmen ab und sind vor einer Verwendung fachlich zu prüfen. Das mitgelieferte Wasserwerk ist fiktiv und enthält keine Daten realer Anlagen.
+
+## Lizenz & Unterstützung
+
+Frei nutzbar als Open Source unter der [MIT-Lizenz](LICENSE).
+
+Wenn dir das Projekt hilft, freue ich mich über eine freiwillige Unterstützung. Ein Spenden-Link folgt hier.
+
+---
 
 Ideen, Konzeptionen und Umsetzungen in Zusammenarbeit mit Richel Vedder.

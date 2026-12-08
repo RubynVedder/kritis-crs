@@ -143,9 +143,13 @@ export default function App() {
     <div className="flex h-full flex-col bg-[#0b1220] text-slate-200">
       {/* Kopfzeile */}
       <header className="flex h-14 shrink-0 items-center gap-4 border-b border-slate-800 bg-[#0d1526] px-4">
-        <div className="flex items-baseline gap-2 pr-2">
-          <span className="text-[15px] font-semibold tracking-[0.14em] text-slate-100">KRITIS<span className="text-cyan-400">·</span>CRS</span>
-          <span className="hidden text-[11px] text-slate-500 xl:inline">Cascade &amp; Resilience Simulator</span>
+        <div className="flex items-center gap-2.5 pr-2">
+          <img src="/rubyn-ai-logo.svg" alt="Rubyn AI" className="h-[22px] w-[22px] opacity-90" />
+          <div className="flex items-baseline gap-2">
+            <span className="text-[15px] font-semibold tracking-[0.14em] text-slate-100">KRITIS<span className="text-cyan-400">·</span>CRS</span>
+            <span className="hidden text-[11px] text-slate-500 xl:inline">Cascade &amp; Resilience Simulator</span>
+            <span className="text-[11px] text-slate-600">by Rubyn AI</span>
+          </div>
         </div>
         <div className="h-6 w-px bg-slate-800" />
         <div className="flex items-center gap-1">

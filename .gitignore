@@ -1,3 +1,19 @@
-node_modules
-dist
-demo-video
+# Abhängigkeiten & Build
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# Lokale/temporäre Dateien
+demo-video/
+vorschau/
+*.log
+npm-debug.log*
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

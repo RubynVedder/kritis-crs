@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rubyn AI">
+  <title>Rubyn AI</title>
+  <g stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" opacity="0.75">
+    <path d="M24 6v8M32 4v10M40 6v8M24 50v8M32 50v10M40 50v8M6 24h8M4 32h10M6 40h8M50 24h8M50 32h10M50 40h8"/>
+  </g>
+  <rect x="14" y="14" width="36" height="36" rx="7" fill="#0b1220" stroke="#22d3ee" stroke-width="2.6"/>
+  <rect x="19" y="19" width="26" height="26" rx="4" fill="none" stroke="#1e3a5f" stroke-width="1.4"/>
+  <text x="32" y="38.5" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#e0f2fe">AI</text>
+</svg>
