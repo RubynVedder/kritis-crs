@@ -30,3 +30,5 @@ npm run build    # statischer Build in dist/
 - Puffer füllen sich bei Rückkehr der Versorgung sofort wieder auf (Vereinfachung).
 
 Trainings- und Analysewerkzeug mit Beispielwerten – keine zertifizierte Risikoanalyse.
+
+Ideen, Konzeptionen und Umsetzungen in Zusammenarbeit mit Richel Vedder.
