@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Hand, ListTree, Pencil, Plus, ShieldCheck, Trash2, Zap } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Hand, Pencil, Plus, ShieldCheck, Trash2, Zap } from 'lucide-react';
 import type { BaseStatus, EventAction, KritisEdge, KritisNode, Scenario, SimulationResult, SolverResult } from '../types/kritis';
 import { ACTION_LABEL, fmtMin, fmtSurvival, SECTOR_LABEL, STATUS_COLOR, STATUS_LABEL } from '../lib/format';
 
@@ -17,27 +17,29 @@ interface Props {
   onJump: (minute: number) => void;
 }
 
+
 export function AnalysisPanel(p: Props) {
   const [tab, setTab] = useState<Tab>('kern');
   const tabs: { id: Tab; label: string; icon: typeof Clock }[] = [
-    { id: 'chronik', label: 'Kaskaden-Chronik', icon: Clock },
-    { id: 'kern', label: 'Notbetriebs-Kern', icon: ShieldCheck },
-    { id: 'editor', label: 'Knoten-Editor', icon: Pencil },
+    { id: 'kern', label: 'Notbetrieb', icon: ShieldCheck },
+    { id: 'chronik', label: 'Kaskade', icon: Clock },
+    { id: 'editor', label: 'Editor', icon: Pencil },
   ];
   return (
-    <div className="flex h-full flex-col border-l border-cyan-900/30 bg-gradient-to-b from-slate-900 to-slate-950">
-      <div className="flex gap-1 border-b border-slate-800 bg-slate-950/60 p-1.5">
+    <div className="flex h-full flex-col border-l border-slate-800 bg-[#0d1526]">
+      <div className="flex h-11 shrink-0 border-b border-slate-800">
         {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition ${tab === t.id ? 'bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500/40' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'}`}
+            className={`relative flex flex-1 items-center justify-center gap-1.5 text-xs font-medium transition-colors ${tab === t.id ? 'text-slate-100' : 'text-slate-500 hover:text-slate-300'}`}
           >
             <t.icon size={14} /> {t.label}
+            {tab === t.id && <span className="absolute inset-x-6 bottom-0 h-0.5 bg-cyan-500" />}
           </button>
         ))}
       </div>
-      <div className="flex-1 overflow-y-auto p-3 text-sm">
+      <div className="flex-1 overflow-y-auto p-4 text-sm">
         {tab === 'chronik' && <Chronik {...p} />}
         {tab === 'kern' && <Kern {...p} />}
         {tab === 'editor' && <Editor {...p} />}
@@ -48,138 +50,169 @@ export function AnalysisPanel(p: Props) {
 
 const nameOf = (sc: Scenario, id: string | null) => sc.nodes.find((n) => n.id === id)?.name ?? id ?? '';
 
-function Chronik({ scenario, sim, minute, onJump, onSelect }: Props) {
-  if (sim.events.length === 0) return <Empty text="Keine Zustandswechsel – alle Systeme im Normalbetrieb. Wähle oben ein Szenario-Preset oder setze einen Knoten per Doppelklick auf gestört." />;
+function H3({ children }: { children: React.ReactNode }) {
+  return <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">{children}</div>;
+}
+
+function StatusChip({ s }: { s: keyof typeof STATUS_LABEL }) {
   return (
-    <ol className="space-y-1.5">
-      {sim.events.map((e, i) => {
-        const future = e.minute > minute;
-        const rootIds = e.rootCauseIds.filter((r) => r !== e.nodeId);
-        const roots = rootIds.length === 1 && rootIds[0] === e.triggeredByNodeId ? [] : rootIds.map((r) => nameOf(scenario, r));
-        return (
-          <li
-            key={i}
-            onClick={() => { onJump(e.minute); onSelect(e.nodeId); }}
-            className={`cursor-pointer rounded-lg border-l-4 border border-slate-800 bg-slate-900/60 px-2.5 py-1.5 transition hover:bg-slate-800/60 ${future ? 'opacity-35' : ''}`}
-            style={{ borderLeftColor: STATUS_COLOR[e.toStatus] }}
-          >
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-slate-400">t+{fmtMin(e.minute)}</span>
-              <span className="font-semibold text-slate-100">{nameOf(scenario, e.nodeId)}</span>
-              <span className="ml-auto rounded px-1.5 text-[11px] font-semibold text-slate-950" style={{ background: STATUS_COLOR[e.toStatus] }}>
-                {STATUS_LABEL[e.toStatus]}
-              </span>
-            </div>
-            <div className="mt-0.5 text-xs text-slate-400">
-              {e.reason}
-              {roots.length > 0 && <span className="text-slate-500"> (ausgelöst durch {roots.join(' + ')})</span>}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: STATUS_COLOR[s] }}>
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: STATUS_COLOR[s] }} />
+      {STATUS_LABEL[s]}
+    </span>
   );
 }
 
-function Kern({ scenario, solver, sim, onApplyRecommendation, onSelect }: Props) {
-  const H = scenario.horizonMinutes;
-  if (!solver.active) return <Empty text={solver.message || 'Keine Störung.'} />;
-  const improves = solver.recommendationEvents.length > 0;
-  const lost = solver.survivalBefore;
+// ---------------- Kaskade: gruppiert nach Zeitpunkt, Ursache → Wirkung ----------------
+function Chronik({ scenario, sim, minute, onJump, onSelect }: Props) {
+  if (sim.events.length === 0) return <Empty text="Keine Zustandswechsel – Normalbetrieb. Szenario wählen oder Knoten per Doppelklick stören." />;
+  const groups = new Map<number, typeof sim.events>();
+  for (const e of sim.events) { if (!groups.has(e.minute)) groups.set(e.minute, []); groups.get(e.minute)!.push(e); }
+  const roots = [...new Set(sim.events.flatMap((e) => e.rootCauseIds))];
   return (
     <div className="space-y-4">
-      <div className={`rounded-xl border bg-gradient-to-br p-4 shadow-lg ${lost === null ? 'border-emerald-500/50 from-emerald-950/70 to-slate-900' : 'border-red-500/50 from-red-950/70 to-slate-900'}`}>
-        <div className="text-xs uppercase tracking-wide text-slate-400">Kernleistung „{nameOf(scenario, sim.coreNodeId)}“ – Verlust</div>
-        <div className="mt-1 flex items-baseline gap-3">
-          <span className={`text-3xl font-bold ${lost === null ? 'text-green-400' : 'text-red-400'}`}>{fmtSurvival(lost, H)}</span>
-          {improves && (
-            <span className="text-sm text-cyan-300">
-              → mit Empfehlung: <b>{fmtSurvival(solver.survivalAfter, H)}</b>
-            </span>
-          )}
-        </div>
-        <div className="mt-1 text-xs text-slate-400">Analyse ab t+{fmtMin(solver.minute)}. {solver.message}</div>
+      <div className="grid grid-cols-3 gap-2">
+        <Kpi label="Grundursachen" value={String(roots.length)} />
+        <Kpi label="Zustandswechsel" value={String(sim.events.length)} />
+        <Kpi label="Kern verloren" value={sim.coreLostMinute === null ? '—' : `t+${fmtMin(sim.coreLostMinute)}`} tone={sim.coreLostMinute === null ? undefined : STATUS_COLOR.offline} />
       </div>
-
-      {solver.emergency.filter((e) => e.before.start !== null || e.after.start !== null).map((e) => (
-        <div key={e.nodeId} className="rounded-xl border border-amber-500/40 bg-gradient-to-br from-amber-950/50 to-slate-900 p-3 text-xs">
-          <div className="mb-1 flex items-center gap-1 font-semibold text-amber-300"><Zap size={13} /> Notstrom-Reichweite {nameOf(scenario, e.nodeId)}</div>
-          <div>Aktuell: {rangeText(e.before, H)}</div>
-          {improves && <div className="text-cyan-300">Mit Empfehlung: {rangeText(e.after, H)}</div>}
+      {roots.length > 0 && (
+        <div>
+          <H3>Grundursachen</H3>
+          <div className="flex flex-wrap gap-1">
+            {roots.map((r) => (
+              <button key={r} onClick={() => onSelect(r)} className="rounded-sm border border-red-900 bg-red-950/40 px-2 py-0.5 text-xs text-red-200 hover:border-red-700">{nameOf(scenario, r)}</button>
+            ))}
+          </div>
         </div>
-      ))}
-
-      <Section icon={AlertTriangle} title="Single Points of Failure im Notbetrieb" color="text-red-400">
-        {solver.spofNodeIds.length === 0 ? <div className="text-xs text-slate-500">Keine – jeder Kern-Knoten hat Ersatz.</div> : (
-          <ul className="space-y-1">
-            {solver.spofNodeIds.map((id) => (
-              <li key={id} onClick={() => onSelect(id)} className="cursor-pointer rounded-lg border border-red-500/30 bg-red-950/40 px-2.5 py-1.5 text-red-200 transition hover:bg-red-900/50">
-                ⚠ {nameOf(scenario, id)}
+      )}
+      <div>
+        <H3>Verlauf</H3>
+        <ol className="relative space-y-3 border-l border-slate-800 pl-4">
+          {[...groups.entries()].map(([m, evs]) => {
+            const future = m > minute;
+            return (
+              <li key={m} className={future ? 'opacity-40' : ''}>
+                <span className={`absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#0d1526] ${future ? 'bg-slate-600' : 'bg-cyan-500'}`} />
+                <button onClick={() => onJump(m)} className="font-mono text-xs tabular-nums text-slate-400 hover:text-cyan-300">t+{fmtMin(m)}</button>
+                <div className="mt-1 space-y-1">
+                  {evs.map((e, i) => (
+                    <div key={i} onClick={() => { onJump(e.minute); onSelect(e.nodeId); }}
+                      className="cursor-pointer rounded border border-slate-800 bg-[#111827] px-2.5 py-1.5 hover:border-slate-600">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13px] font-medium text-slate-100">{nameOf(scenario, e.nodeId)}</span>
+                        <span className="flex shrink-0 items-center gap-1.5 text-[11px]"><StatusChip s={e.fromStatus} /><span className="text-slate-600">→</span><StatusChip s={e.toStatus} /></span>
+                      </div>
+                      {e.triggeredByNodeId && (
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          Ursache: <span className="text-slate-300">{nameOf(scenario, e.triggeredByNodeId)}</span>
+                          {e.rootCauseIds.length > 0 && !(e.rootCauseIds.length === 1 && e.rootCauseIds[0] === e.triggeredByNodeId) && (
+                            <> · Grundursache: <span className="text-slate-300">{e.rootCauseIds.map((r) => nameOf(scenario, r)).join(', ')}</span></>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section icon={Zap} title="Empfohlener Lastabwurf" color="text-amber-300">
-        {solver.shed.length === 0 ? <div className="text-xs text-slate-500">Kein Lastabwurf nötig oder wirksam.</div> : (
-          <ul className="space-y-1">
-            {solver.shed.map((s) => (
-              <li key={s.nodeId} className="flex justify-between rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5">
-                <span>Abschalten: {nameOf(scenario, s.nodeId)}</span>
-                <span className="text-slate-400">−{s.savedKw} kW</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section icon={Hand} title="Handbetriebs-Schritte (in dieser Reihenfolge)" color="text-amber-300">
-        {solver.manualSteps.length === 0 ? <div className="text-xs text-slate-500">Kein Handbetrieb erforderlich.</div> : (
-          <ol className="space-y-1">
-            {solver.manualSteps.map((s) => (
-              <li key={s.nodeId} className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-2.5 py-1.5">
-                <b>{s.order}. {nameOf(scenario, s.nodeId)}</b>
-                <div className="text-xs text-slate-400">{s.note}</div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Section>
-
-      <Section icon={ListTree} title="Minimaler Notbetriebs-Kern" color="text-cyan-300">
-        <div className="flex flex-wrap gap-1">
-          {solver.coreNodeIds.map((id) => (
-            <span key={id} onClick={() => onSelect(id)} className="cursor-pointer rounded-md border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-200 transition hover:bg-cyan-500/20">{nameOf(scenario, id)}</span>
-          ))}
-          {solver.coreNodeIds.length === 0 && <span className="text-xs text-red-400">Kein tragfähiger Pfad.</span>}
-        </div>
-      </Section>
-
-      <button
-        disabled={!improves}
-        onClick={onApplyRecommendation}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 px-3 py-3 font-semibold text-slate-950 shadow-[0_0_18px_rgba(34,211,238,.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:shadow-none disabled:brightness-100"
-      >
-        <CheckCircle2 size={16} /> Notbetriebs-Empfehlung anwenden
-      </button>
-      <p className="text-[11px] text-slate-500">Trainings- und Analysewerkzeug mit Beispielwerten – keine zertifizierte Risikoanalyse.</p>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }
 
-function rangeText(r: { start: number | null; end: number | null }, H: number) {
-  if (r.start === null) return 'nicht im Einsatz';
-  if (r.end === r.start) return `Überlast-Abschaltung bei t+${fmtMin(r.start)}`;
-  if (r.end === null) return `ab t+${fmtMin(r.start)}, hält bis Simulationsende (> ${fmtMin(H - r.start)})`;
-  return `${fmtMin(r.end - r.start)} (t+${fmtMin(r.start)} bis t+${fmtMin(r.end)})`;
+function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
+  return (
+    <div className="rounded border border-slate-800 bg-[#111827] px-2.5 py-2">
+      <div className="text-[10px] uppercase tracking-[0.08em] text-slate-500">{label}</div>
+      <div className="mt-0.5 text-[17px] font-semibold tabular-nums leading-tight" style={{ color: tone ?? '#f1f5f9' }}>{value}</div>
+      {sub && <div className="text-[10px] tabular-nums text-slate-500">{sub}</div>}
+    </div>
+  );
 }
 
-function Section({ icon: Icon, title, color, children }: { icon: typeof Clock; title: string; color: string; children: React.ReactNode }) {
+// ---------------- Notbetrieb: Lage, Engpässe, Maßnahmen mit Wirkung ----------------
+function Kern({ scenario, solver, onApplyRecommendation, onSelect }: Props) {
+  const H = scenario.horizonMinutes;
+  if (!solver.active) return <Empty text={solver.message || 'Keine Störung.'} />;
+  const improves = solver.recommendationEvents.length > 0;
+  const val = (m: number | null) => (m === null ? H : m);
+  const gain = improves ? val(solver.survivalAfter) - val(solver.survivalBefore) : 0;
+  const em = solver.emergency.find((e) => e.before.start !== null || e.after.start !== null);
+  const range = (r?: { start: number | null; end: number | null }) =>
+    !r || r.start === null ? '—' : r.end === r.start ? 'Überlast' : r.end === null ? `> ${fmtMin(H - r.start)}` : fmtMin(r.end - r.start);
+  const shedKw = solver.shed.reduce((a, s) => a + s.savedKw, 0);
+
   return (
-    <div>
-      <div className={`mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide ${color}`}><Icon size={13} /> {title}</div>
-      {children}
+    <div className="space-y-5">
+      <div>
+        <H3>Lage ab t+{fmtMin(solver.minute)}</H3>
+        <div className="grid grid-cols-2 gap-2">
+          <Kpi label="Kernverlust aktuell" value={fmtSurvival(solver.survivalBefore, H)} tone={solver.survivalBefore === null ? STATUS_COLOR.online : STATUS_COLOR.offline} />
+          <Kpi label="Mit Empfehlung" value={improves ? fmtSurvival(solver.survivalAfter, H) : '—'} tone={improves ? '#22d3ee' : '#64748b'} sub={improves ? `+${fmtMin(gain)}${solver.survivalAfter === null ? ' (mind.)' : ''} gewonnen` : undefined} />
+          {em && <Kpi label="Notstrom-Reichweite" value={range(em.before)} sub={improves ? `mit Empfehlung: ${range(em.after)}` : undefined} />}
+          <Kpi label="Single Points of Failure" value={String(solver.spofNodeIds.length)} tone={solver.spofNodeIds.length ? STATUS_COLOR.offline : undefined} />
+        </div>
+        <p className="mt-2 text-xs text-slate-400">{solver.message}</p>
+      </div>
+
+      {improves && (
+        <div>
+          <H3>Empfohlene Maßnahmen</H3>
+          <div className="overflow-hidden rounded border border-slate-800">
+            {solver.shed.map((s) => (
+              <div key={s.nodeId} className="flex items-center justify-between border-b border-slate-800 bg-[#111827] px-3 py-2 text-[13px] last:border-0">
+                <span className="flex items-center gap-2"><Zap size={13} className="text-amber-500" /> Abschalten: {nameOf(scenario, s.nodeId)}</span>
+                <span className="tabular-nums text-slate-400">−{s.savedKw} kW</span>
+              </div>
+            ))}
+            {solver.manualSteps.map((st) => (
+              <div key={st.nodeId} className="border-b border-slate-800 bg-[#111827] px-3 py-2 last:border-0">
+                <div className="flex items-center gap-2 text-[13px]"><Hand size={13} className="text-amber-500" /> {st.order}. Handbetrieb: {nameOf(scenario, st.nodeId)}</div>
+                <div className="mt-0.5 pl-[21px] text-[11px] text-slate-500">{st.note}</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between text-[11px] tabular-nums text-slate-500">
+            <span>{shedKw > 0 ? `Lastabwurf gesamt −${shedKw} kW` : 'Kein Lastabwurf'}</span>
+            <span>Zeitgewinn Kernleistung +{fmtMin(gain)}</span>
+          </div>
+        </div>
+      )}
+
+      <div>
+        <H3>Engpässe (SPOF)</H3>
+        {solver.spofNodeIds.length === 0 ? <div className="text-xs text-slate-500">Keine – jeder Kern-Knoten hat Ersatz.</div> : (
+          <div className="flex flex-wrap gap-1">
+            {solver.spofNodeIds.map((id) => (
+              <button key={id} onClick={() => onSelect(id)} className="rounded-sm border border-red-900 bg-red-950/40 px-2 py-0.5 text-xs text-red-200 hover:border-red-700">
+                <AlertTriangle size={11} className="mr-1 inline" />{nameOf(scenario, id)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <H3>Minimaler Notbetriebs-Kern</H3>
+        <div className="flex flex-wrap gap-1">
+          {solver.coreNodeIds.map((id) => (
+            <button key={id} onClick={() => onSelect(id)} className="rounded-sm border border-cyan-900 bg-cyan-950/30 px-2 py-0.5 text-xs text-cyan-200 hover:border-cyan-700">{nameOf(scenario, id)}</button>
+          ))}
+          {solver.coreNodeIds.length === 0 && <span className="text-xs text-red-400">Kein tragfähiger Pfad.</span>}
+        </div>
+      </div>
+
+      <button
+        disabled={!improves}
+        onClick={onApplyRecommendation}
+        className="flex h-10 w-full items-center justify-center gap-2 rounded bg-cyan-600 text-sm font-semibold text-white transition-colors hover:bg-cyan-500 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+      >
+        <CheckCircle2 size={16} /> Notbetriebs-Empfehlung anwenden
+      </button>
+      <p className="text-[11px] text-slate-600">Trainings- und Analysewerkzeug mit Beispielwerten – keine zertifizierte Risikoanalyse.</p>
     </div>
   );
 }

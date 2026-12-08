@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
-import { AlertTriangle, Building2, Cpu, Droplets, Fuel, Hand, ShieldCheck, Zap } from 'lucide-react';
+import { Building2, Cpu, Droplets, ShieldCheck, Zap } from 'lucide-react';
 import type { KritisNode, NodeState } from '../types/kritis';
 import { fmtMin, SECTOR_LABEL, STATUS_COLOR, STATUS_LABEL } from '../lib/format';
 
@@ -14,91 +14,75 @@ export type CardData = {
 
 export type CardNode = Node<CardData, 'kritis'>;
 
+export const CARD_W = 252;
+export const CARD_H = 104;
+
 const ICONS = { energy: Zap, it_ot: Cpu, water: Droplets, external: Building2, core_service: ShieldCheck };
-const SECTOR_COLOR = { energy: '#f59e0b', it_ot: '#818cf8', water: '#38bdf8', external: '#a78bfa', core_service: '#22d3ee' };
+
+/** Genau ein Hauptwert pro Knoten */
+function mainValue(node: KritisNode, s: NodeState): { label: string; value: string; tone?: string } {
+  if (s.loadKw !== undefined) {
+    if (s.loadKw > 0) return { label: `Last ${Math.round(s.loadKw)} / ${node.providesCapacityKw} kW`, value: fmtMin(s.runtimeLeftMinutes ?? 0), tone: '#f59e0b' };
+    return { label: 'Notstrom · Bereitschaft', value: `${node.providesCapacityKw} kW` };
+  }
+  if (s.status === 'buffering') return { label: 'Restpuffer', value: fmtMin(s.remainingBufferMinutes), tone: STATUS_COLOR.buffering };
+  if (s.status === 'shed') return { label: 'Lastabwurf', value: `−${node.emergencyPowerDrawKw} kW` };
+  if (node.providesCapacityKw) return { label: 'Kapazität', value: `${node.providesCapacityKw} kW` };
+  if (node.bufferMinutes > 0) return { label: 'Puffer', value: fmtMin(node.bufferMinutes) };
+  if (node.emergencyPowerDrawKw > 0) return { label: 'Last Notbetrieb', value: `${node.emergencyPowerDrawKw} kW` };
+  if (node.isCoreService) return { label: 'Schutzziel', value: s.status === 'offline' ? 'verloren' : 'gesichert', tone: STATUS_COLOR[s.status] };
+  return { label: 'Leistung', value: '—' };
+}
 
 export function KritisNodeCard({ data }: NodeProps<CardNode>) {
   const { node, state, inCore, spof, dimmed, selected } = data;
   const Icon = ICONS[node.sector];
   const color = STATUS_COLOR[state.status];
-  const sectorColor = SECTOR_COLOR[node.sector];
-  const isFuel = state.loadKw !== undefined;
-  const bufferPct = node.bufferMinutes > 0 ? Math.max(0, Math.min(1, state.remainingBufferMinutes / node.bufferMinutes)) : 0;
-  const fuelPct = isFuel && node.fuelOrRuntimeLimitMinutes ? Math.max(0, Math.min(1, (state.fuelFullLoadMinutes ?? 0) / node.fuelOrRuntimeLimitMinutes)) : 0;
-  const loadPct = isFuel && node.providesCapacityKw ? Math.min(1, (state.loadKw ?? 0) / node.providesCapacityKw) : 0;
+  const mv = mainValue(node, state);
+  const ring = inCore ? '#22d3ee' : selected ? '#94a3b8' : '#334155';
 
   return (
     <div
-      className={`relative w-[230px] overflow-hidden rounded-xl border bg-gradient-to-br from-slate-900 to-slate-950 text-left shadow-lg shadow-black/50 transition-all duration-300 ${state.status === 'buffering' ? 'pulse-buffer' : ''} ${node.isCoreService ? 'w-[250px]' : ''}`}
+      className="relative flex flex-col overflow-hidden rounded-md bg-[#111827] text-left transition-[opacity,filter] duration-300"
       style={{
-        borderColor: inCore ? '#22d3ee' : `${color}99`,
-        opacity: dimmed ? 0.15 : 1,
-        boxShadow: inCore ? '0 0 0 2px #22d3ee, 0 0 22px rgba(34,211,238,.45)' : selected ? '0 0 0 2px #e2e8f0' : undefined,
+        width: CARD_W,
+        height: CARD_H,
+        border: `1px solid ${ring}`,
+        boxShadow: inCore ? '0 0 0 1px #22d3ee' : undefined,
+        opacity: dimmed ? 0.22 : 1,
+        filter: dimmed ? 'grayscale(1)' : undefined,
       }}
       title={state.reason}
     >
-      <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-0 !bg-slate-500" />
-      {/* Sektor-Streifen */}
-      <div className="absolute inset-y-0 left-0 w-1" style={{ background: sectorColor }} />
-      <div className="py-2 pl-3.5 pr-3">
-        <div className="flex items-center gap-2">
-          <div className="rounded-md p-1" style={{ background: `${sectorColor}22` }}>
-            <Icon size={15} style={{ color: sectorColor }} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className={`truncate text-[13px] font-semibold leading-tight ${node.isCoreService ? 'text-cyan-200' : 'text-slate-100'}`}>{node.name}</div>
-            <div className="text-[9.5px] uppercase tracking-wider text-slate-500">{SECTOR_LABEL[node.sector]}</div>
-          </div>
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
-        </div>
-
-        <div className="mt-1.5 flex items-center gap-2 text-[11px]">
-          <span className="rounded-md px-1.5 py-0.5 font-semibold" style={{ background: `${color}22`, color }}>
-            {STATUS_LABEL[state.status]}
-          </span>
-          {state.status === 'buffering' && <span className="font-mono font-bold text-orange-300">⏱ {fmtMin(state.remainingBufferMinutes)}</span>}
-          {state.manualMode && <span className="flex items-center gap-0.5 font-semibold text-amber-300"><Hand size={11} />Hand</span>}
-          {node.emergencyPowerDrawKw > 0 && !isFuel && <span className="ml-auto font-mono text-slate-500">{node.emergencyPowerDrawKw} kW</span>}
-        </div>
-
-        {state.status === 'buffering' && (
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-800">
-            <div className="h-full rounded-full bg-orange-400 transition-all" style={{ width: `${bufferPct * 100}%` }} />
-          </div>
-        )}
-
-        {isFuel && (
-          <div className="mt-1.5 space-y-1 text-[10.5px] text-slate-400">
-            <div className="flex items-center gap-1">
-              <Fuel size={11} className="text-amber-400" />
-              {state.loadKw ? (
-                <span className="text-slate-200">{Math.round(state.loadKw)}/{node.providesCapacityKw} kW · noch <b>{fmtMin(state.runtimeLeftMinutes ?? 0)}</b></span>
-              ) : (
-                <span>{state.status === 'offline' ? 'aus' : 'Bereitschaft'} · {node.providesCapacityKw} kW</span>
-              )}
-            </div>
-            <Bar label="Tank" pct={fuelPct} color="#f59e0b" />
-            {state.loadKw ? <Bar label="Last" pct={loadPct} color={loadPct > 0.9 ? '#ef4444' : '#22c55e'} /> : null}
-          </div>
-        )}
+      <Handle type="target" position={Position.Top} className="!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-slate-500" />
+      {/* Statusleiste oben */}
+      <div className="h-[3px] w-full" style={{ background: color }} />
+      {/* Kopfzeile: Sektor + Status */}
+      <div className="flex items-center justify-between border-b border-slate-800 px-3 py-1.5">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.08em] text-slate-400">
+          <Icon size={12} className="text-slate-400" /> {SECTOR_LABEL[node.sector]}
+        </span>
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color }}>
+          <span className={`h-2 w-2 rounded-full ${state.status === 'buffering' ? 'animate-pulse' : ''}`} style={{ background: color }} />
+          {state.manualMode && state.status !== 'offline' ? 'Handbetrieb' : STATUS_LABEL[state.status]}
+        </span>
       </div>
-      {spof && (
-        <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-[0_0_10px_rgba(239,68,68,.7)]" title="Single Point of Failure im Notbetrieb">
-          <AlertTriangle size={10} /> SPOF
-        </div>
-      )}
-      <Handle type="source" position={Position.Right} className="!h-2 !w-2 !border-0 !bg-slate-500" />
-    </div>
-  );
-}
-
-function Bar({ label, pct, color }: { label: string; pct: number; color: string }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="w-6 text-[9px] uppercase text-slate-500">{label}</span>
-      <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-800">
-        <div className="h-full rounded-full transition-all" style={{ width: `${pct * 100}%`, background: color }} />
+      {/* Titel */}
+      <div className="px-3 pt-1.5 text-[13px] font-semibold leading-tight text-slate-100" style={{ display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        {node.name}
       </div>
+      {/* Hauptwert + Badges */}
+      <div className="mt-auto flex items-end justify-between px-3 pb-2">
+        <div>
+          <div className="text-[10px] text-slate-500">{mv.label}</div>
+          <div className="text-[15px] font-semibold tabular-nums leading-tight" style={{ color: mv.tone ?? '#e2e8f0' }}>{mv.value}</div>
+        </div>
+        <div className="flex gap-1">
+          {inCore && <span className="rounded-sm border border-cyan-500/60 px-1.5 py-px text-[10px] font-semibold text-cyan-300">KERN</span>}
+          {spof && <span className="rounded-sm border border-red-500/70 bg-red-500/10 px-1.5 py-px text-[10px] font-semibold text-red-300">SPOF</span>}
+        </div>
+      </div>
+      <Handle type="source" position={Position.Bottom} className="!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-slate-500" />
     </div>
   );
 }

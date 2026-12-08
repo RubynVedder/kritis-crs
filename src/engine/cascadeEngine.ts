@@ -352,6 +352,8 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
       const er = emergency[f.id];
       if (isFunctional(cur[f.id].status) && L > 0) {
         if (er.start === null) er.start = t;
+        // Neustart nach Überlast-Abschaltung: Reichweite läuft weiter
+        if (er.end !== null) er.end = null;
         fuel[f.id] -= dt * fuelFactor(L, f.providesCapacityKw!);
       } else if (er.start !== null && er.end === null && !isFunctional(cur[f.id].status)) {
         er.end = t;
