@@ -128,7 +128,7 @@ function CameraBridge() {
     const w = window as unknown as Record<string, unknown>;
     w.__kritisCam = {
       focus: (ids: string[], duration = 900, maxZoom = 1.6) =>
-        rf.fitView({ nodes: ids.map((id) => ({ id })), duration, padding: 0.35, maxZoom }),
+        rf.fitView({ nodes: ids.map((id) => ({ id })), duration, padding: 0.6, maxZoom }),
       overview: (duration = 900) => rf.fitView({ duration, padding: 0.06 }),
     };
     return () => { delete w.__kritisCam; };
