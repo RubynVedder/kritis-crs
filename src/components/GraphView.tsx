@@ -10,7 +10,7 @@ const nodeTypes = { kritis: KritisNodeCard };
 const FIT_PADDING = { top: '24px', left: '24px', right: '24px', bottom: '56px' } as const;
 
 export type Layer = 'power' | 'control' | 'process';
-export const LAYER_LABEL: Record<Layer, string> = { power: 'Strom / Notstrom', control: 'Steuerung / IT', process: 'Prozess / Wasser' };
+export const LAYER_LABEL: Record<Layer, string> = { power: 'Strom / Notstrom', control: 'Steuerung / IT', process: 'Prozess' };
 export const LAYER_COLOR: Record<Layer, string> = { power: '#b7791f', control: '#7c86b8', process: '#4a9cc0' };
 
 /** Kante einer Domäne (Ebene) zuordnen */

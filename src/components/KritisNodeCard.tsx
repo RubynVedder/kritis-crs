@@ -78,6 +78,8 @@ export function KritisNodeCard({ data }: NodeProps<CardNode>) {
           <div className="text-[15px] font-semibold tabular-nums leading-tight" style={{ color: mv.tone ?? '#e2e8f0' }}>{mv.value}</div>
         </div>
         <div className="flex gap-1">
+          {node.internetExposed && !node.localSafetyInterlock && <span title="Aus dem Internet erreichbar" className="rounded-sm border border-amber-500/60 px-1.5 py-px text-[10px] font-semibold text-amber-300">OFFEN</span>}
+          {node.localSafetyInterlock && <span title="Harte lokale Sicherheitsgrenze" className="rounded-sm border border-emerald-500/60 px-1.5 py-px text-[10px] font-semibold text-emerald-300">GRENZE</span>}
           {inCore && <span className="rounded-sm border border-cyan-500/60 px-1.5 py-px text-[10px] font-semibold text-cyan-300">KERN</span>}
           {spof && <span className="rounded-sm border border-red-500/70 bg-red-500/10 px-1.5 py-px text-[10px] font-semibold text-red-300">SPOF</span>}
         </div>

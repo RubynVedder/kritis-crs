@@ -1,4 +1,5 @@
 // Standard-Szenario: Kommunales Wasserwerk (16 Knoten) + 3 Störungs-Presets
+import { createColdChainScenario } from './coldChainScenario';
 import type { KritisEdge, KritisNode, Scenario, ScenarioEvent } from '../types/kritis';
 
 const node = (n: Partial<KritisNode> & Pick<KritisNode, 'id' | 'name' | 'sector'>): KritisNode => ({
@@ -95,35 +96,75 @@ export function createWaterworksScenario(): Scenario {
   });
 }
 
+export type ModelId = 'water' | 'cold';
+
+export const MODELS: { id: ModelId; title: string; create: () => Scenario }[] = [
+  { id: 'water', title: 'Wasserwerk', create: createWaterworksScenario },
+  { id: 'cold', title: 'Kühlkette (Fernangriff)', create: createColdChainScenario },
+];
+
 export interface Preset {
+  model: ModelId;
   id: string;
   title: string;
   short: string;
   description: string;
   failedNodeIds: string[];
+  /** Ereignisse, die das Preset in die Zeitachse schreibt */
+  events?: Omit<ScenarioEvent, 'id'>[];
+  /** Knoten, die in diesem Preset eine lokale Sicherheitsgrenze haben */
+  interlockNodeIds?: string[];
 }
+
+const attack = (minute: number): Omit<ScenarioEvent, 'id'>[] => [
+  { minute, nodeId: 'ctrl_a', action: 'manipulate', note: 'Login admin/Datum über offenen Webserver, Abtau-Modus' },
+  { minute, nodeId: 'ctrl_b', action: 'manipulate', note: 'Login admin/Datum über offenen Webserver, Abtau-Modus' },
+];
 
 export const PRESETS: Preset[] = [
   {
-    id: 'p1', short: '1', title: 'Schleichender IT-Kaskadenausfall',
+    model: 'water', id: 'p1', short: '1', title: 'Schleichender IT-Kaskadenausfall',
     description: 'DNS & Auth sowie der IT-Dienstleister fallen aus. Erst nach Ablauf von Ticket-Cache und SPS-Autarkie stehen die Pumpen – der Hochbehälter läuft leer.',
     failedNodeIds: ['dns', 'soc'],
   },
   {
-    id: 'p2', short: '2', title: 'Blackout & Notstrom-Überlast',
+    model: 'water', id: 'p2', short: '2', title: 'Blackout & Notstrom-Überlast',
     description: 'Beide Netz-Einspeisungen fallen aus. Der Diesel geht durch unkritische Verbraucher sofort in Überlast – bis gezielt Last abgeworfen wird.',
     failedNodeIds: ['grid_a', 'grid_b'],
   },
   {
-    id: 'p3', short: '3', title: 'Kombistörung (Cyber + Strom)',
+    model: 'water', id: 'p3', short: '3', title: 'Kombistörung (Cyber + Strom)',
     description: 'Netz A, Fernwartungs-VPN und Rohwasserpumpe 1 fallen aus. Pumpe 2 wird zum Single Point of Failure.',
     failedNodeIds: ['grid_a', 'vpn', 'pump1'],
+  },
+  {
+    model: 'cold', id: 'k1', short: '1', title: 'Nachtangriff: Abtau-Modus',
+    description: '02:00 Uhr: Angreifer loggen sich mit Standard-Passwort auf beiden Kältereglern ein und erzwingen den Abtau-Modus. Niemand greift ein – erst Raum A, dann Raum B reißen den Grenzwert.',
+    failedNodeIds: [], events: attack(0),
+  },
+  {
+    model: 'cold', id: 'k2', short: '2', title: 'Gleicher Angriff + Sicherheitsgrenze',
+    description: 'Derselbe Fernbefehl – aber beide Regler haben eine harte lokale Sicherheitsgrenze (Abtauung nur zeitbegrenzt, Heizen bei Kühlbetrieb gesperrt). Der Befehl läuft ins Leere, die Kühlkette hält.',
+    failedNodeIds: [], events: attack(0), interlockNodeIds: ['ctrl_a', 'ctrl_b'],
+  },
+  {
+    model: 'cold', id: 'k3', short: '3', title: 'Angriff + Alarm → Handbetrieb',
+    description: 'Ohne Sicherheitsgrenze, aber der Temperaturalarm weckt die Rufbereitschaft: Nach 40 min sind beide Regler vor Ort auf Hand geschaltet und vom Netz getrennt. Knapp gerettet.',
+    failedNodeIds: [],
+    events: [...attack(0),
+      { minute: 40, nodeId: 'ctrl_a', action: 'manual', note: 'Rufbereitschaft vor Ort: Regler lokal, Kabel gezogen' },
+      { minute: 40, nodeId: 'ctrl_b', action: 'manual', note: 'Rufbereitschaft vor Ort: Regler lokal, Kabel gezogen' }],
   },
 ];
 
 export function applyPreset(preset: Preset): Scenario {
-  const sc = createWaterworksScenario();
-  sc.name = `Wasserwerk – ${preset.title}`;
-  for (const n of sc.nodes) if (preset.failedNodeIds.includes(n.id)) n.status = 'offline';
+  const model = MODELS.find((m) => m.id === preset.model)!;
+  const sc = model.create();
+  sc.name = `${model.title} – ${preset.title}`;
+  for (const n of sc.nodes) {
+    if (preset.failedNodeIds.includes(n.id)) n.status = 'offline';
+    if (preset.interlockNodeIds?.includes(n.id)) n.localSafetyInterlock = true;
+  }
+  sc.events = (preset.events ?? []).map((e, i) => ({ ...e, id: `${preset.id}-ev${i + 1}` }));
   return sc;
 }

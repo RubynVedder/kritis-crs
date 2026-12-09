@@ -28,7 +28,10 @@ Kritische Infrastruktur fällt selten auf einen Schlag aus, sondern in Ketten. P
 | **Export / Import** | Szenarien als JSON speichern und laden, automatische Sicherung im Browser (`localStorage`). |
 | **Editor** | Knoten, Kanten, Parameter und Zeitachsen-Ereignisse (Ausfall, Wiederkehr, Nachtanken …) live bearbeiten. |
 
-Mitgeliefert ist ein Beispielmodell eines kommunalen Wasserwerks (16 Knoten) mit drei Szenarien: schleichender IT-Ausfall, Blackout mit Notstrom-Überlast, Kombistörung Cyber + Strom.
+Mitgeliefert sind zwei Beispielmodelle (oben links umschaltbar):
+
+- **Kommunales Wasserwerk** (16 Knoten) mit drei Szenarien: schleichender IT-Ausfall, Blackout mit Notstrom-Überlast, Kombistörung Cyber + Strom.
+- **Kühlkette unter Fernangriff** (11 Knoten), nach dem Muster der Angriffe auf Supermarkt- und Pharma-Kühlung im Herbst 2026: Kälteregler offen im Internet, nachts erzwungener Abtau-Modus. Szenarien: ohne Schutz (Kühlkette nach 60 min verloren), gleicher Angriff mit **lokaler Sicherheitsgrenze** (Befehl blockiert, Kühlkette hält), Alarm und Handbetrieb nach 40 min. Neue Bausteine: *manipulierter Fernbefehl* und *lokale Sicherheitsgrenze (Interlock)*. Den passenden kostenlosen Prüf-Check für Betriebe gibt es als [Kühl-Check](https://github.com/RubynVedder/kuehl-check).
 
 ## Installation & Start
 
@@ -50,7 +53,8 @@ npm run build    # statischer Build in dist/ – läuft ohne Server-Logik
 
 ```
 src/types/kritis.ts               Datenmodell
-src/data/waterworksScenario.ts    Beispiel-Wasserwerk + Szenarien
+src/data/waterworksScenario.ts    Beispiel-Wasserwerk + Szenarien, Modell-Liste
+src/data/coldChainScenario.ts     Kühlkette unter Fernangriff
 src/engine/cascadeEngine.ts       Simulation (unabhängig von der Oberfläche testbar)
 src/engine/emergencyCoreSolver.ts Notbetriebs-Kern, Lastabwurf, SPOF, Handbetrieb
 src/components/                   Graph, Knotenkarten, Analyse-Bereich

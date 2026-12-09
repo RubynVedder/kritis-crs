@@ -28,6 +28,12 @@ export interface KritisNode {
   /** Quorum pro Gruppe am Zielknoten, z. B. { pumps: 1 } – hat Vorrang vor edge.quorumRequired */
   quorums?: Record<string, number>;
   description?: string;
+  /** Steuerung/Webserver direkt aus dem Internet erreichbar (Angriffsfläche) */
+  internetExposed?: boolean;
+  /** Harte lokale Sicherheitsgrenze (Interlock auf Steuerungsebene): blockiert manipulierte Fernbefehle */
+  localSafetyInterlock?: boolean;
+  /** Was der manipulierte Befehl bewirkt, z. B. „Abtau-Modus erzwungen – Kühlung aus“ */
+  manipulationEffect?: string;
 }
 
 export type EdgeKind = 'power' | 'control' | 'process' | 'supply';
@@ -45,7 +51,7 @@ export interface KritisEdge {
   label: string;
 }
 
-export type EventAction = 'fail' | 'degrade' | 'restore' | 'shed' | 'unshed' | 'manual' | 'refuel';
+export type EventAction = 'fail' | 'degrade' | 'restore' | 'shed' | 'unshed' | 'manual' | 'refuel' | 'manipulate';
 
 /** Geplantes Ereignis in der Zeitachse (Störung, Wiederkehr, Lastabwurf, Handbetrieb, Nachtanken) */
 export interface ScenarioEvent {

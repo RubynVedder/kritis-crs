@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Pause, Play, RotateCcw, Upload } from 'lucide-react';
 import type { BaseStatus, Scenario } from './types/kritis';
-import { applyPreset, createWaterworksScenario, PRESETS } from './data/waterworksScenario';
+import { applyPreset, createWaterworksScenario, MODELS, PRESETS, type ModelId } from './data/waterworksScenario';
 import { simulate, stateIndexAt } from './engine/cascadeEngine';
 import { solve } from './engine/emergencyCoreSolver';
 import { GraphView, LAYER_COLOR, LAYER_LABEL, type Layer } from './components/GraphView';
@@ -38,6 +38,7 @@ export default function App() {
   const [layers, setLayers] = useState<Record<Layer, boolean>>(DEFAULT_LAYERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [model, setModel] = useState<ModelId>(() => (scenario.name.startsWith('Kühlkette') ? 'cold' : 'water'));
   const [layoutKey, setLayoutKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -66,6 +67,7 @@ export default function App() {
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3500); };
 
   const loadPreset = (i: number) => {
+    setModel(PRESETS[i].model);
     setScenario({ ...applyPreset(PRESETS[i]), horizonMinutes: H });
     setMinute(0);
     setPlaying(false);
@@ -76,8 +78,9 @@ export default function App() {
   };
 
   /** Vollständiger Reset: Szenario, Zeit, Wiedergabe, Ereignisse, Lastabwurf, Auswahl, Ansicht, Layout, Speicher */
-  const reset = () => {
-    const fresh = createWaterworksScenario();
+  const reset = (m: ModelId = model) => {
+    const fresh = MODELS.find((x) => x.id === m)!.create();
+    setModel(m);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
     setScenario(fresh);
     setMinute(0);
@@ -153,8 +156,12 @@ export default function App() {
         </div>
         <div className="h-6 w-px bg-slate-800" />
         <div className="flex items-center gap-1">
+          <select value={model} onChange={(e) => reset(e.target.value as ModelId)} title="Modell"
+            className="mr-2 h-8 rounded border border-slate-700 bg-slate-900 px-2 text-xs text-slate-300">
+            {MODELS.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+          </select>
           <span className="mr-1 text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Szenario</span>
-          {PRESETS.map((p, i) => (
+          {PRESETS.map((p, i) => p.model !== model ? null : (
             <button key={p.id} onClick={() => loadPreset(i)} title={p.description}
               className={`${btn} ${activePreset === p.id ? '!border-cyan-600 !text-cyan-200' : ''}`}>
               <span className="tabular-nums text-slate-500">{p.short}</span> {p.title}
@@ -162,7 +169,7 @@ export default function App() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-1">
-          <button onClick={reset} className={btn}><RotateCcw size={13} /> Zurücksetzen</button>
+          <button onClick={() => reset()} className={btn}><RotateCcw size={13} /> Zurücksetzen</button>
           <button onClick={exportJson} className={btn}><Download size={13} /> Export</button>
           <button onClick={() => fileRef.current?.click()} className={btn}><Upload size={13} /> Import</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ''; }} />
@@ -200,7 +207,7 @@ export default function App() {
           {/* Steuer-Panel links oben */}
           <div className="absolute left-3 top-3 z-10 w-60 overflow-hidden rounded-md border border-slate-700 bg-[#0d1526]/95">
             <div className="border-b border-slate-800 px-3 py-2.5">
-              <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Kernleistung Trinkwasser</div>
+              <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Kernleistung · {scenario.nodes.find((n) => n.isCoreService)?.name ?? '—'}</div>
               <div className="mt-1 flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: coreColor }} />
                 <span className="text-[15px] font-semibold" style={{ color: coreColor }}>{coreHeadline}</span>

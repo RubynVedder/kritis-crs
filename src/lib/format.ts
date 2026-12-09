@@ -19,7 +19,7 @@ export const STATUS_COLOR: Record<SimStatus, string> = {
 export const SECTOR_LABEL: Record<Sector, string> = {
   energy: 'Energie',
   it_ot: 'IT / OT',
-  water: 'Prozess / Wasser',
+  water: 'Prozess',
   external: 'Extern',
   core_service: 'Kernleistung',
 };
@@ -32,6 +32,7 @@ export const ACTION_LABEL: Record<EventAction, string> = {
   unshed: 'Wieder zuschalten',
   manual: 'Handbetrieb',
   refuel: 'Nachtanken',
+  manipulate: 'Manipulierter Fernbefehl',
 };
 
 export const fmtMin = (m: number) => {

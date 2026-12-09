@@ -134,6 +134,7 @@ export function solve(sc: Scenario, sim: SimulationResult, minute: number): Solv
   // sobald ihre Versorgung zurück ist (z. B. nach Neustart des Diesels)
   const avail = (id: string) => {
     if (ctl.forced[id] === 'offline' || ctl.shed.has(id)) return false;
+    if (ctl.manipulated.has(id) && !ctl.manual.has(id) && !g.byId.get(id)?.localSafetyInterlock) return false;
     const s = st[id];
     if (!s) return false;
     if (s.fuelFullLoadMinutes !== undefined && s.fuelFullLoadMinutes <= 0) return false;
@@ -145,7 +146,9 @@ export function solve(sc: Scenario, sim: SimulationResult, minute: number): Solv
   const order = (sets: string[][]) => [...sets].sort((a, b) => fuelCount(a) - fuelCount(b) || a.length - b.length);
   const runWith = (shed: string[], manual: string[]) => simulate(sc, { extraEvents: mkEvents(t, shed, manual) });
 
-  const shedCandidates = (coreSet: string[]) =>
+  // Lastabwurf nur sinnvoll, wenn es eine begrenzte Notstromquelle gibt (Diesel, Batterie)
+  const onEmergencyPower = sc.nodes.some(isFuelSource);
+  const shedCandidates = (coreSet: string[]) => !onEmergencyPower ? [] :
     sc.nodes
       .filter((n) => avail(n.id) && !coreSet.includes(n.id) && !n.isCoreService && n.emergencyPowerDrawKw > 0 && !isFuelSource(n))
       .map((n) => n.id);

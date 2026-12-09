@@ -98,6 +98,7 @@ export interface ControlState {
   forced: Record<string, BaseStatus>;
   shed: Set<string>;
   manual: Set<string>;
+  manipulated: Set<string>;
 }
 
 /** Steuerzustand (Basisstatus + Ereignisse) zu Minute t, ohne Simulation */
@@ -105,11 +106,12 @@ export function controlStateAt(sc: Scenario, t: number, extra: ScenarioEvent[] =
   const forced: Record<string, BaseStatus> = Object.fromEntries(sc.nodes.map((n) => [n.id, n.status]));
   const shed = new Set<string>();
   const manual = new Set<string>();
+  const manipulated = new Set<string>();
   for (const ev of sortEvents([...sc.events, ...extra])) {
     if (ev.minute > t) break;
-    applyControl(ev, forced, shed, manual);
+    applyControl(ev, forced, shed, manual, manipulated);
   }
-  return { forced, shed, manual };
+  return { forced, shed, manual, manipulated };
 }
 
 function sortEvents(evs: ScenarioEvent[]) {
@@ -119,16 +121,17 @@ function sortEvents(evs: ScenarioEvent[]) {
     .map((x) => x.e);
 }
 
-function applyControl(ev: ScenarioEvent, forced: Record<string, BaseStatus>, shed: Set<string>, manual: Set<string>) {
+function applyControl(ev: ScenarioEvent, forced: Record<string, BaseStatus>, shed: Set<string>, manual: Set<string>, manipulated: Set<string>) {
   if (!(ev.nodeId in forced)) return;
   switch (ev.action) {
     case 'fail': forced[ev.nodeId] = 'offline'; break;
     case 'degrade': forced[ev.nodeId] = 'degraded'; break;
-    case 'restore': forced[ev.nodeId] = 'online'; shed.delete(ev.nodeId); manual.delete(ev.nodeId); break;
+    case 'restore': forced[ev.nodeId] = 'online'; shed.delete(ev.nodeId); manual.delete(ev.nodeId); manipulated.delete(ev.nodeId); break;
     case 'shed': shed.add(ev.nodeId); break;
     case 'unshed': shed.delete(ev.nodeId); break;
     case 'manual': manual.add(ev.nodeId); break;
     case 'refuel': break;
+    case 'manipulate': manipulated.add(ev.nodeId); break;
   }
 }
 
@@ -148,6 +151,7 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
   const forced: Record<string, BaseStatus> = Object.fromEntries(nodes.map((n) => [n.id, n.status]));
   const shed = new Set<string>();
   const manual = new Set<string>();
+  const manipulated = new Set<string>();
   const tripped = new Map<string, string>(); // nodeId -> Grund
   const fuel: Record<string, number> = Object.fromEntries(fuelNodes.map((n) => [n.id, n.fuelOrRuntimeLimitMinutes!]));
   const unsatSince: Record<string, Record<string, number>> = Object.fromEntries(nodes.map((n) => [n.id, {}]));
@@ -168,7 +172,7 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
     while (ei < events.length && events[ei].minute <= t) {
       const ev = events[ei++];
       if (!g.byId.has(ev.nodeId)) continue;
-      applyControl(ev, forced, shed, manual);
+      applyControl(ev, forced, shed, manual, manipulated);
       if (ev.action === 'restore') tripped.delete(ev.nodeId);
       if (ev.action === 'refuel' && ev.nodeId in fuel) {
         fuel[ev.nodeId] = g.byId.get(ev.nodeId)!.fuelOrRuntimeLimitMinutes!;
@@ -265,6 +269,14 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
           };
         }
       }
+      // Manipulierter Fernbefehl: ohne lokale Sicherheitsgrenze führt die Steuerung ihn aus,
+      // bis sie vor Ort auf Handbetrieb (vom Netz getrennt) geschaltet wird
+      const isManipulated = manipulated.has(n.id) && !isManual;
+      if (isManipulated && !n.localSafetyInterlock)
+        return {
+          state: { ...base, status: 'offline', remainingBufferMinutes: 0, reason: `Manipuliert per Fernzugriff: ${n.manipulationEffect ?? 'Fehlbefehl ausgeführt'}`, rootCauseIds: [n.id] },
+          unsat: [],
+        };
       const deps = g.deps.get(n.id)!;
       const ignored = (e: KritisEdge) => isManual && edgeIgnoredInManual(g, e);
       const unsatGroups: HardGroup[] = [];
@@ -311,8 +323,10 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
         return { state: withFuel(n, st), unsat: unsatGroups.map((x) => x.key) };
       }
       const missingSoft = deps.soft.filter((e) => !ignored(e) && !isFunctional(view[e.source])).map((e) => e.source);
-      const degraded = missingSoft.length > 0 || forced[n.id] === 'degraded' || isManual;
+      const blocked = isManipulated && !!n.localSafetyInterlock;
+      const degraded = missingSoft.length > 0 || forced[n.id] === 'degraded' || isManual || blocked;
       const reasons: string[] = [];
+      if (blocked) reasons.push('Fernbefehl blockiert durch lokale Sicherheitsgrenze – Prozess läuft weiter');
       if (isManual) reasons.push('Handbetrieb vor Ort');
       if (forced[n.id] === 'degraded') reasons.push('Eingeschränkt (Störung gesetzt)');
       if (missingSoft.length) reasons.push('Eingeschränkt – fehlt: ' + missingSoft.map(name).join(' + '));
@@ -321,7 +335,7 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
         status: degraded ? 'degraded' : 'online',
         reason: degraded ? reasons.join('; ') : 'Normalbetrieb',
         triggeredByNodeId: missingSoft[0] ?? null,
-        rootCauseIds: forced[n.id] === 'degraded' ? [n.id] : rootsOf(missingSoft),
+        rootCauseIds: forced[n.id] === 'degraded' || blocked ? [n.id] : rootsOf(missingSoft),
       };
       return { state: withFuel(n, st), unsat: [] };
     }

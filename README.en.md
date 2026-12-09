@@ -28,7 +28,12 @@ Critical infrastructure rarely fails all at once – it fails in chains. Buffers
 | **Export / import** | Save and load scenarios as JSON, automatic backup in the browser (`localStorage`). |
 | **Editor** | Edit nodes, edges, parameters and timeline events (failure, restore, refuel …) live. |
 
-Ships with a sample model of a municipal waterworks (16 nodes) and three scenarios: creeping IT outage, blackout with backup-power overload, combined cyber + power incident. The user interface is in German.
+Ships with two sample models (switchable at the top left):
+
+- **Municipal waterworks** (16 nodes) with three scenarios: creeping IT outage, blackout with backup-power overload, combined cyber + power incident.
+- **Cold chain under remote attack** (11 nodes), modelled on the pattern of the autumn 2026 attacks on supermarket and pharma refrigeration: controllers exposed on the internet, defrost mode forced at night. Scenarios: unprotected (cold chain lost after 60 min), same attack with a **local safety limit** (command blocked, cold chain holds), alarm plus manual operation after 40 min. New building blocks: *manipulated remote command* and *local safety interlock*. The matching free check for businesses is [Cooling Check](https://github.com/RubynVedder/kuehl-check).
+
+The user interface is in German.
 
 ## Install & run
 
@@ -50,7 +55,8 @@ npm run build    # static build in dist/ – no server logic required
 
 ```
 src/types/kritis.ts               data model
-src/data/waterworksScenario.ts    sample waterworks + scenarios
+src/data/waterworksScenario.ts    sample waterworks + scenarios, model list
+src/data/coldChainScenario.ts     cold chain under remote attack
 src/engine/cascadeEngine.ts       simulation (testable without the UI)
 src/engine/emergencyCoreSolver.ts emergency core, load shedding, SPOF, manual operation
 src/components/                   graph, node cards, analysis panel
