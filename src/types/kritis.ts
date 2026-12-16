@@ -109,6 +109,8 @@ export interface SimulationResult {
   /** Erste Minute, in der die Kernleistung verloren ist; null = hält bis Simulationsende */
   coreLostMinute: number | null;
   emergency: Record<string, EmergencyRange>;
+  /** Hinweise auf unsichere Zeitschritte (z. B. pendelnde Rückkopplung ohne stabilen Zustand) */
+  warnings: string[];
 }
 
 export interface ShedRecommendation {

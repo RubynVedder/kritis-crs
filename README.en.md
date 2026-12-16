@@ -21,9 +21,9 @@ Critical infrastructure rarely fails all at once – it fails in chains. Buffers
 | Area | Description |
 |---|---|
 | **Dependency graph** | Nodes by domain (energy, IT/OT, process, external, core service), hard and soft dependencies, redundancy groups (e.g. "1 of 2 pumps"). Power / control / process layers can be toggled individually. |
-| **Time-discrete simulation** | t+0 to 8 h (optionally 24 h / 72 h) in 5-minute steps. Buffers, tolerance times, UPS, diesel with load-dependent fuel use and overload trip. Cycles (e.g. DNS ↔ VPN) are resolved deterministically. |
+| **Time-discrete simulation** | t+0 to 8 h (optionally 24 h / 72 h) in 5-minute steps. Buffers, tolerance times, UPS, diesel with load-dependent fuel use and overload trip. Cycles (e.g. DNS ↔ VPN) are resolved iteratively; a warning appears if no stable state is reached. |
 | **Cascade log** | Every state change with time, direct cause and root cause. |
-| **Emergency core & SPOF** | Minimal viable core, single points of failure, recommended load shedding and manual-operation steps – with survival time before/after. One click applies the recommendation to the simulation. |
+| **Emergency core & SPOF** | Smallest viable core found (bounded search, see limits), single points of failure, recommended load shedding and manual-operation steps – with survival time before/after. One click applies the recommendation to the simulation. |
 | **Reset / rollback** | "Zurücksetzen" fully restores the initial state (failures, events, load shedding, time, view). |
 | **Export / import** | Save and load scenarios as JSON, automatic backup in the browser (`localStorage`). |
 | **Editor** | Edit nodes, edges, parameters and timeline events (failure, restore, refuel …) live. |
@@ -31,9 +31,19 @@ Critical infrastructure rarely fails all at once – it fails in chains. Buffers
 Ships with two sample models (switchable at the top left):
 
 - **Municipal waterworks** (16 nodes) with three scenarios: creeping IT outage, blackout with backup-power overload, combined cyber + power incident.
-- **Cold chain under remote attack** (11 nodes), modelled on the pattern of the autumn 2026 attacks on supermarket and pharma refrigeration: controllers exposed on the internet, defrost mode forced at night. Scenarios: unprotected (cold chain lost after 60 min), same attack with a **local safety limit** (command blocked, cold chain holds), alarm plus manual operation after 40 min. New building blocks: *manipulated remote command* and *local safety interlock*. The matching free check for businesses is [Cooling Check](https://github.com/RubynVedder/kuehl-check).
+- **Cold chain under remote attack** (11 nodes), modelled on the pattern of the autumn 2026 attacks on supermarket and pharma refrigeration: controllers exposed on the internet, defrost mode forced at night. Scenarios: unprotected (cold chain lost after 60 min), same attack with a **local safety limit** (defrost command blocked, cold chain holds – does not protect against an attack that switches cooling off), alarm plus manual operation after 40 min. New building blocks: *manipulated remote command* and *local safety interlock*. The matching free check for businesses is [Cooling Check](https://github.com/RubynVedder/kuehl-check).
 
 The user interface is in German.
+
+## Model limits (stated openly)
+
+- **Deterministic, no probabilities:** every component works or fails – no diesel start failures, no failure rates, no ranges. The result is *one* course of events under the entered assumptions, not a risk statement.
+- **Simplified physics:** diesel consumption linear with 30 % idle share, buffers drain linearly, no hydraulics, no temperature curves, no voltage/frequency effects. Inrush currents are not modelled.
+- **5-minute grid:** events and tipping points are rounded to 5 minutes.
+- **Feedback loops (cycles):** resolved iteratively per time step. If no stable state is found after 20 passes, the analysis shows a warning – that time step is then uncertain. Overload trips are only checked on the stable state.
+- **Emergency core:** the solver searches for smallest node sets but stops at 64 candidate sets, so "minimal" is not guaranteed for large graphs. Load shedding and manual steps follow simple rules (smallest load first, lowest depth first), not an optimisation.
+- **People and time:** reaction times, staff availability, travel and repair durations are only present through events you set yourself.
+- **Sample values:** all numbers in the bundled models are plausible choices, not measurements.
 
 ## Install & run
 

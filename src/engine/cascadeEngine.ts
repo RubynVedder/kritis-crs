@@ -162,6 +162,7 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
   const cascade: CascadeEvent[] = [];
   let prev: Record<string, NodeState> | null = null;
   let coreLostMinute: number | null = null;
+  const warnings: string[] = [];
   let ei = 0;
 
   const name = (id: string) => g.byId.get(id)?.name ?? id;
@@ -195,7 +196,15 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
     let unsatKeys: Record<string, string[]> = {};
     let loads: Record<string, number> = {};
 
-    // 3) Fixpunkt-Iteration (Zyklen wie DNS <-> VPN)
+    // 3) Fixpunkt-Iteration (Zyklen wie DNS <-> VPN).
+    // Überlast-Abschaltungen werden erst auf dem konvergierten Zustand geprüft (nicht auf
+    // Zwischenständen); jede neue Abschaltung startet die Iteration neu. Abschaltungen kommen
+    // nur hinzu, daher endet die äußere Schleife nach höchstens |Notstromquellen|+1 Runden.
+    const startView = view;
+    let converged = false;
+    for (let tripRound = 0; tripRound <= fuelNodes.length; tripRound++) {
+    view = { ...startView };
+    converged = false;
     for (let iter = 0; iter < MAX_FIXPOINT_ITERATIONS; iter++) {
       loads = {};
       for (const f of fuelNodes) {
@@ -218,10 +227,6 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
               );
             if (!alt) L += c.emergencyPowerDrawKw;
           }
-          if (L > (f.providesCapacityKw ?? 0) && !tripped.has(f.id)) {
-            if (emergency[f.id].start === null) emergency[f.id].start = t;
-            tripped.set(f.id, `Überlast-Abschaltung: ${round(L)} kW > ${f.providesCapacityKw} kW`);
-          }
         }
         loads[f.id] = L;
       }
@@ -242,7 +247,21 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
       view = nv;
       cur = next;
       unsatKeys = nextUnsat;
-      if (!changed) break;
+      if (!changed) { converged = true; break; }
+    }
+    let newTrip = false;
+    for (const f of fuelNodes) {
+      const L = loads[f.id] ?? 0;
+      if (isFunctional(view[f.id]) && L > (f.providesCapacityKw ?? 0) && !tripped.has(f.id)) {
+        if (emergency[f.id].start === null) emergency[f.id].start = t;
+        tripped.set(f.id, `Überlast-Abschaltung: ${round(L)} kW > ${f.providesCapacityKw} kW`);
+        newTrip = true;
+      }
+    }
+    if (!newTrip) break;
+    }
+    if (!converged) {
+      warnings.push(`t+${t} min: Zustand pendelt (Rückkopplung ohne stabilen Zustand nach ${MAX_FIXPOINT_ITERATIONS} Iterationen) – Ergebnis dieses Zeitschritts unsicher.`);
     }
 
     function evalNode(n: KritisNode): { state: NodeState; unsat: string[] } {
@@ -389,7 +408,7 @@ export function simulate(sc: Scenario, opts: SimOptions = {}): SimulationResult 
     prev = cur;
   }
 
-  return { minutes, states, events: cascade, coreNodeId: coreNode?.id ?? null, coreLostMinute, emergency };
+  return { minutes, states, events: cascade, coreNodeId: coreNode?.id ?? null, coreLostMinute, emergency, warnings };
 }
 
 export function stateIndexAt(sim: SimulationResult, minute: number): number {

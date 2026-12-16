@@ -93,3 +93,32 @@ describe('Preset 3 – Kombistörung', () => {
     expect(r.spofNodeIds).not.toContain('grid_b');
   });
 });
+
+describe('Überlast nur auf stabilem Zustand', () => {
+  // Netz fällt aus. Die Pumpe (20 kW) hängt am Diesel (10 kW), braucht aber auch die Steuerung,
+  // die ohne Netz sofort ausfällt. Stabiler Zustand: Pumpe aus, Diesel unbelastet.
+  // Früher wurde der Diesel im ersten Zwischenschritt (Pumpe noch „an“) dauerhaft abgeschaltet.
+  const node = (id: string, extra: Partial<import('../types/kritis').KritisNode> = {}) => ({
+    id, name: id, sector: 'energy' as const, isCoreService: false, status: 'online' as const, bufferMinutes: 0,
+    powerDrawKw: 0, emergencyPowerDrawKw: 0, manualFallbackPossible: false, ...extra,
+  });
+  const sc = {
+    name: 'trip', horizonMinutes: 30, stepMinutes: 5,
+    nodes: [node('netz'), node('diesel', { providesCapacityKw: 10, fuelOrRuntimeLimitMinutes: 600 }),
+      node('steuerung', { sector: 'it_ot' }), node('pumpe', { sector: 'water', emergencyPowerDrawKw: 20, isCoreService: true })],
+    edges: [
+      { id: 'e1', source: 'netz', target: 'pumpe', dependencyType: 'hard' as const, quorumGroup: 'strom', label: '' },
+      { id: 'e2', source: 'diesel', target: 'pumpe', dependencyType: 'hard' as const, quorumGroup: 'strom', label: '' },
+      { id: 'e3', source: 'netz', target: 'steuerung', dependencyType: 'hard' as const, label: '' },
+      { id: 'e4', source: 'steuerung', target: 'pumpe', dependencyType: 'hard' as const, label: '' },
+    ],
+    events: [{ id: 'f', minute: 5, nodeId: 'netz', action: 'fail' as const }],
+  };
+  it('Diesel wird nicht wegen eines verworfenen Zwischenstands abgeschaltet', () => {
+    const sim = simulate(sc);
+    expect(statusAt(sim, 'pumpe', 5)).toBe('offline');
+    expect(sim.states[1].diesel.reason).not.toMatch(/Überlast/);
+    expect(statusAt(sim, 'diesel', 10)).not.toBe('offline');
+    expect(sim.warnings).toEqual([]);
+  });
+});

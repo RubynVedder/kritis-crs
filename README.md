@@ -21,9 +21,9 @@ Kritische Infrastruktur fällt selten auf einen Schlag aus, sondern in Ketten. P
 | Bereich | Inhalt |
 |---|---|
 | **Abhängigkeits-Graph** | Knoten nach Bereich (Energie, IT/OT, Prozess, Extern, Kernleistung), harte und weiche Abhängigkeiten, Redundanzgruppen (z. B. „1 von 2 Pumpen“). Ebenen Strom / Steuerung / Prozess einzeln ein- und ausblendbar. |
-| **Zeitdiskrete Simulation** | t+0 bis 8 h (wahlweise 24 h / 72 h) in 5-Minuten-Schritten. Puffer, Toleranzzeiten, USV, Diesel mit lastabhängigem Verbrauch und Überlast-Abschaltung. Zyklen (z. B. DNS ↔ VPN) werden deterministisch aufgelöst. |
+| **Zeitdiskrete Simulation** | t+0 bis 8 h (wahlweise 24 h / 72 h) in 5-Minuten-Schritten. Puffer, Toleranzzeiten, USV, Diesel mit lastabhängigem Verbrauch und Überlast-Abschaltung. Zyklen (z. B. DNS ↔ VPN) werden iterativ aufgelöst; ohne stabilen Zustand erscheint eine Warnung. |
 | **Kaskaden-Chronik** | Jeder Zustandswechsel mit Zeitpunkt, direkter Ursache und Grundursache. |
-| **Notbetriebs-Kern & SPOF** | Minimaler überlebensfähiger Kern, Single Points of Failure, empfohlener Lastabwurf und Handbetriebs-Schritte – mit Vorher/Nachher-Überlebenszeit. Ein Klick wendet die Empfehlung in der Simulation an. |
+| **Notbetriebs-Kern & SPOF** | Kleinster gefundener überlebensfähiger Kern (Suche begrenzt, siehe Grenzen), Single Points of Failure, empfohlener Lastabwurf und Handbetriebs-Schritte – mit Vorher/Nachher-Überlebenszeit. Ein Klick wendet die Empfehlung in der Simulation an. |
 | **Reset / Rollback** | „Zurücksetzen“ stellt den Ausgangszustand vollständig wieder her (Störungen, Ereignisse, Lastabwurf, Zeit, Ansicht). |
 | **Export / Import** | Szenarien als JSON speichern und laden, automatische Sicherung im Browser (`localStorage`). |
 | **Editor** | Knoten, Kanten, Parameter und Zeitachsen-Ereignisse (Ausfall, Wiederkehr, Nachtanken …) live bearbeiten. |
@@ -31,7 +31,7 @@ Kritische Infrastruktur fällt selten auf einen Schlag aus, sondern in Ketten. P
 Mitgeliefert sind zwei Beispielmodelle (oben links umschaltbar):
 
 - **Kommunales Wasserwerk** (16 Knoten) mit drei Szenarien: schleichender IT-Ausfall, Blackout mit Notstrom-Überlast, Kombistörung Cyber + Strom.
-- **Kühlkette unter Fernangriff** (11 Knoten), nach dem Muster der Angriffe auf Supermarkt- und Pharma-Kühlung im Herbst 2026: Kälteregler offen im Internet, nachts erzwungener Abtau-Modus. Szenarien: ohne Schutz (Kühlkette nach 60 min verloren), gleicher Angriff mit **lokaler Sicherheitsgrenze** (Befehl blockiert, Kühlkette hält), Alarm und Handbetrieb nach 40 min. Neue Bausteine: *manipulierter Fernbefehl* und *lokale Sicherheitsgrenze (Interlock)*. Den passenden kostenlosen Prüf-Check für Betriebe gibt es als [Kühl-Check](https://github.com/RubynVedder/kuehl-check).
+- **Kühlkette unter Fernangriff** (11 Knoten), nach dem Muster der Angriffe auf Supermarkt- und Pharma-Kühlung im Herbst 2026: Kälteregler offen im Internet, nachts erzwungener Abtau-Modus. Szenarien: ohne Schutz (Kühlkette nach 60 min verloren), gleicher Angriff mit **lokaler Sicherheitsgrenze** (Abtau-Befehl blockiert, Kühlkette hält – schützt nicht gegen einen Angriff, der die Kühlung abschaltet), Alarm und Handbetrieb nach 40 min. Neue Bausteine: *manipulierter Fernbefehl* und *lokale Sicherheitsgrenze (Interlock)*. Den passenden kostenlosen Prüf-Check für Betriebe gibt es als [Kühl-Check](https://github.com/RubynVedder/kuehl-check).
 
 ## Installation & Start
 
@@ -59,6 +59,16 @@ src/engine/cascadeEngine.ts       Simulation (unabhängig von der Oberfläche te
 src/engine/emergencyCoreSolver.ts Notbetriebs-Kern, Lastabwurf, SPOF, Handbetrieb
 src/components/                   Graph, Knotenkarten, Analyse-Bereich
 ```
+
+## Grenzen des Modells (offen benannt)
+
+- **Deterministisch, ohne Wahrscheinlichkeiten:** Jede Komponente funktioniert oder fällt aus – kein Startversagen des Diesels, keine Ausfallraten, keine Bandbreiten. Das Ergebnis ist *ein* Ablauf unter den eingegebenen Annahmen, keine Risikoaussage.
+- **Vereinfachte Physik:** Diesel-Verbrauch linear mit 30 % Leerlaufanteil, Puffer leeren sich linear, keine Hydraulik, keine Temperaturverläufe, keine Spannungs-/Frequenzeffekte. Anlaufströme werden nicht modelliert.
+- **5-Minuten-Raster:** Ereignisse und Kipppunkte werden auf 5 Minuten gerundet.
+- **Rückkopplungen (Zyklen):** werden pro Zeitschritt iterativ aufgelöst. Findet die Rechnung nach 20 Durchläufen keinen stabilen Zustand, zeigt die Analyse eine Warnung – das Ergebnis dieses Zeitschritts ist dann unsicher. Überlast-Abschaltungen werden erst auf dem stabilen Zustand geprüft.
+- **Notbetriebs-Kern:** Der Solver sucht kleinste Knotenmengen, bricht aber bei 64 Kandidaten-Mengen ab. Bei großen Graphen ist „minimal“ deshalb nicht garantiert. Lastabwurf und Handbetrieb werden nach einfachen Regeln (kleinste Last zuerst, geringste Tiefe zuerst) vorgeschlagen, nicht optimiert.
+- **Menschen und Zeit:** Reaktionszeiten, Personalverfügbarkeit, Anfahrt und Reparaturdauer stecken nur in den Ereignissen, die Sie selbst setzen.
+- **Beispielwerte:** Alle Zahlen in den mitgelieferten Modellen sind plausibel gewählt, nicht gemessen.
 
 ## Hinweis / Disclaimer
 

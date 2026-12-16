@@ -76,6 +76,12 @@ function Chronik({ scenario, sim, minute, onJump, onSelect }: Props) {
         <Kpi label="Zustandswechsel" value={String(sim.events.length)} />
         <Kpi label="Kern verloren" value={sim.coreLostMinute === null ? '—' : `t+${fmtMin(sim.coreLostMinute)}`} tone={sim.coreLostMinute === null ? undefined : STATUS_COLOR.offline} />
       </div>
+      {sim.warnings.length > 0 && (
+        <div className="rounded-sm border border-amber-700 bg-amber-950/40 p-2 text-xs text-amber-200">
+          <b>Unsicheres Ergebnis:</b> {sim.warnings.length} Zeitschritt(e) ohne stabilen Zustand.
+          <ul className="mt-1 list-disc pl-4">{sim.warnings.slice(0, 5).map((w) => <li key={w}>{w}</li>)}</ul>
+        </div>
+      )}
       {roots.length > 0 && (
         <div>
           <H3>Grundursachen</H3>
