@@ -143,9 +143,9 @@ export default function App() {
   const remaining = sim.coreLostMinute === null ? null : sim.coreLostMinute - sim.minutes[idx];
 
   return (
-    <div className="flex h-full flex-col bg-[#0b1220] text-slate-200">
+    <div className="flex min-h-full flex-col bg-[#0b1220] text-slate-200 lg:h-full">
       {/* Kopfzeile */}
-      <header className="flex h-14 shrink-0 items-center gap-4 border-b border-slate-800 bg-[#0d1526] px-4">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-800 bg-[#0d1526] px-4 py-2 lg:h-14 lg:flex-nowrap lg:py-0">
         <div className="flex items-center gap-2.5 pr-2">
           <img src={`${import.meta.env.BASE_URL}rubyn-ai-logo.svg`} alt="Rubyn AI" className="h-[22px] w-[22px] opacity-90" />
           <div className="flex items-baseline gap-2">
@@ -154,8 +154,8 @@ export default function App() {
             <span className="text-[11px] text-slate-600">by Rubyn AI</span>
           </div>
         </div>
-        <div className="h-6 w-px bg-slate-800" />
-        <div className="flex items-center gap-1">
+        <div className="hidden h-6 w-px bg-slate-800 lg:block" />
+        <div className="flex flex-wrap items-center gap-1 lg:flex-nowrap">
           <select value={model} onChange={(e) => reset(e.target.value as ModelId)} title="Modell"
             className="mr-2 h-8 rounded border border-slate-700 bg-slate-900 px-2 text-xs text-slate-300">
             {MODELS.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
@@ -168,7 +168,7 @@ export default function App() {
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 lg:ml-auto lg:flex-nowrap">
           <button onClick={() => reset()} className={btn}><RotateCcw size={13} /> Zurücksetzen</button>
           <button onClick={exportJson} className={btn}><Download size={13} /> Export</button>
           <button onClick={() => fileRef.current?.click()} className={btn}><Upload size={13} /> Import</button>
@@ -176,14 +176,16 @@ export default function App() {
         </div>
       </header>
 
+      <div className="shrink-0 border-b border-slate-800 px-4 py-1.5 text-xs text-slate-400 lg:hidden">Am besten am PC oder im Querformat. Die Auswertung steht unter dem Schaubild.</div>
+
       {/* Zeitleiste */}
       <div className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-800 bg-[#0d1526] px-4">
         <button onClick={() => { if (minute >= H) setMinute(0); setPlaying(!playing); }}
           className="flex h-8 w-8 items-center justify-center rounded border border-slate-600 bg-slate-800 text-slate-100 hover:border-cyan-500">
           {playing ? <Pause size={14} /> : <Play size={14} />}
         </button>
-        <div className="w-28 font-mono text-sm tabular-nums text-slate-100">t+{fmtMin(sim.minutes[idx])}</div>
-        <div className="relative flex-1">
+        <div className="w-20 shrink-0 font-mono lg:w-28 text-sm tabular-nums text-slate-100">t+{fmtMin(sim.minutes[idx])}</div>
+        <div className="relative min-w-0 flex-1">
           <input type="range" min={0} max={H} step={scenario.stepMinutes} value={minute}
             onChange={(e) => { setMinute(Number(e.target.value)); setPlaying(false); }} className="relative z-10 w-full accent-cyan-500" />
           <div className="pointer-events-none absolute inset-x-1.5 -bottom-1 h-1">
@@ -193,7 +195,7 @@ export default function App() {
             {sim.coreLostMinute !== null && <span className="absolute -top-1 h-2 w-0.5 bg-red-400" style={{ left: `${(sim.coreLostMinute / H) * 100}%` }} />}
           </div>
         </div>
-        <span className="w-10 text-right text-xs tabular-nums text-slate-500">{fmtMin(H)}</span>
+        <span className="hidden w-10 text-right text-xs sm:inline tabular-nums text-slate-500">{fmtMin(H)}</span>
         <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="h-8 rounded border border-slate-700 bg-slate-900 px-2 text-xs" title="Geschwindigkeit">
           {[1, 2, 4, 8, 16].map((s) => <option key={s} value={s}>{s}×</option>)}
         </select>
@@ -202,10 +204,10 @@ export default function App() {
         </select>
       </div>
 
-      <div className="flex min-h-0 flex-1">
-        <main className="relative min-w-0 flex-1">
+      <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+        <main className="relative flex h-[75vh] min-h-[420px] min-w-0 shrink-0 flex-col lg:h-auto lg:min-h-0 lg:flex-1 lg:shrink">
           {/* Steuer-Panel links oben */}
-          <div className="absolute left-3 top-3 z-10 w-60 overflow-hidden rounded-md border border-slate-700 bg-[#0d1526]/95">
+          <div className="relative z-10 shrink-0 overflow-hidden border-b border-slate-700 bg-[#0d1526]/95 lg:absolute lg:left-3 lg:top-3 lg:w-60 lg:rounded-md lg:border">
             <div className="border-b border-slate-800 px-3 py-2.5">
               <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Kernleistung · {scenario.nodes.find((n) => n.isCoreService)?.name ?? '—'}</div>
               <div className="mt-1 flex items-center gap-2">
@@ -225,7 +227,7 @@ export default function App() {
                 </div>
               )}
             </div>
-            <div className="space-y-1.5 px-3 py-2.5 text-xs">
+            <div className="hidden space-y-1.5 px-3 py-2.5 text-xs lg:block">
               <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">Ebenen</div>
               {(Object.keys(LAYER_LABEL) as Layer[]).map((l) => (
                 <label key={l} className="flex cursor-pointer items-center gap-2 text-slate-300">
@@ -243,6 +245,7 @@ export default function App() {
             </div>
           </div>
           <Legend />
+          <div className="min-h-0 flex-1">
           <GraphView
             scenario={scenario}
             states={states}
@@ -254,11 +257,12 @@ export default function App() {
             onSelect={setSelectedId}
             onCycleStatus={cycleStatus}
           />
+          </div>
           {toast && (
             <div className="toast absolute bottom-4 left-1/2 z-20 max-w-xl -translate-x-1/2 rounded-md border border-slate-600 bg-[#0d1526] px-4 py-2.5 text-sm text-slate-200 shadow-xl">{toast}</div>
           )}
         </main>
-        <aside className="w-[420px] shrink-0 2xl:w-[480px]">
+        <aside className="h-[90vh] w-full shrink-0 lg:h-auto lg:w-[420px] 2xl:w-[480px]">
           <AnalysisPanel
             scenario={scenario}
             sim={sim}
@@ -279,7 +283,7 @@ export default function App() {
 function Legend() {
   const items: [string, string][] = [[STATUS_COLOR.online, 'Online'], [STATUS_COLOR.degraded, 'Eingeschränkt'], [STATUS_COLOR.buffering, 'Puffer läuft'], [STATUS_COLOR.offline, 'Offline'], [STATUS_COLOR.shed, 'Abgeworfen']];
   return (
-    <div className="legend absolute bottom-3 left-3 z-10 flex items-center gap-4 rounded-md border border-slate-800 bg-[#0d1526]/95 px-3 py-1.5 text-[11px] text-slate-400">
+    <div className="legend absolute bottom-3 left-3 z-10 hidden items-center gap-4 rounded-md border border-slate-800 bg-[#0d1526]/95 px-3 py-1.5 text-[11px] text-slate-400 lg:flex">
       {items.map(([c, l]) => (
         <span key={l} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</span>
       ))}
