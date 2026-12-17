@@ -262,7 +262,8 @@ export default function App() {
             <div className="toast absolute bottom-4 left-1/2 z-20 max-w-xl -translate-x-1/2 rounded-md border border-slate-600 bg-[#0d1526] px-4 py-2.5 text-sm text-slate-200 shadow-xl">{toast}</div>
           )}
         </main>
-        <aside className="h-[90vh] w-full shrink-0 lg:h-auto lg:w-[420px] 2xl:w-[480px]">
+        <aside className="flex h-[90vh] w-full shrink-0 flex-col lg:h-auto lg:w-[420px] 2xl:w-[480px]">
+          <div className="min-h-0 flex-1">
           <AnalysisPanel
             scenario={scenario}
             sim={sim}
@@ -274,6 +275,10 @@ export default function App() {
             onChange={(fn) => setScenario(fn)}
             onJump={(m) => { setMinute(m); setPlaying(false); }}
           />
+          </div>
+          <div className="shrink-0 border-l border-t border-slate-800 bg-[#0d1526] px-4 py-1.5 text-[11px] text-slate-400">
+            <a className="hover:text-cyan-300" href="https://rubynvedder.github.io/impressum/">Impressum</a> · <a className="hover:text-cyan-300" href="https://rubynvedder.github.io/datenschutz/">Datenschutz</a>
+          </div>
         </aside>
       </div>
     </div>
